@@ -1149,11 +1149,15 @@
         </button>
         <button class="sc-btn" onclick="goScenario('loan_flow')">
           <strong>7. 直达：个人贷款全漏斗</strong>
-          <span>体验通话防电诈拦截、固定额、还款日对齐与放款</span>
+          <span>体验动态白名单、实时预授信、SIC/OTP/定位、签约与放款</span>
         </button>
         <button class="sc-btn" onclick="goScenario('n4_flow')">
           <strong>8. 直达：N2 → N4 完整账户升级</strong>
           <span>账单地址、3 位受益人占比校验 100%、PEP 申报</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('loan_not_whitelisted')">
+          <strong>9. 贷款分支：未命中白名单</strong>
+          <span>验证不展示额度/试算/申请按钮，并引导养信用或等待复核</span>
         </button>
       </div>
     </div>
@@ -1204,11 +1208,21 @@
           </select>
         </div>
         <div class="toggle-box">
-          <label>个人贷款首页资格态</label>
+          <label>个人贷款动态白名单（入口前）</label>
+          <select id="cfgLoanWhitelist" onchange="updateCfg('loanWhitelist', this.value)">
+            <option value="IN">命中白名单（展示预授信额度）</option>
+            <option value="OUT_NEW">未命中：新户无足够记录（引导养信用）</option>
+            <option value="OUT_DEVICE">未命中：换机/设备风险保护</option>
+            <option value="OUT_RISK">未命中：当前风险评分不足</option>
+            <option value="REVIEW">实时复核中（暂不展示申请入口）</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>白名单命中后的贷款资格态</label>
           <select id="cfgLoanElig" onchange="updateCfg('loanEligibility', this.value)">
             <option value="NORMAL">正常可借（$15,000）</option>
             <option value="FIXED">锁定唯一固定额（$6,000）</option>
-            <option value="NOT_ELIGIBLE">未达标（引导养信用）</option>
+            <option value="NOT_ELIGIBLE">二次复核未达标（引导养信用）</option>
             <option value="OVERDUE">逾期锁定（须先充值结清）</option>
             <option value="DEVICE_COOLING">换机冷静期（屏蔽试算）</option>
             <option value="LIMIT_FULL">额度已用尽</option>
@@ -1261,6 +1275,7 @@ function defaultState() {
       gpsAllowed: true,
       embeddedOffer: 'TDC',
       pathBResult: 'TCG',
+      loanWhitelist: 'IN',
       loanEligibility: 'NORMAL',
       hasExistingLoan: false,
       disburseChannel: 'UALA'
@@ -1354,6 +1369,10 @@ function defaultState() {
       contractChecked: false,
       fixedDialogSeen: false,
       alignDialogSeen: false,
+      whitelistCheckId: '',
+      whitelistCheckedAt: '',
+      whitelistDecision: 'IN',
+      offerExpiresAt: '2026-12-30 23:59',
       activeLoans: [],
       closedLoans: [
         { id: 'LN-2025-019', amount: 5000, term: 6, monthly: 985, statusZh: '已结清', statusEs: 'Finalizado', date: '2025-11-15' }
@@ -1466,11 +1485,17 @@ function updateCfg(key, val) {
     gpsAllowed: val ? '已切换：允许地理定位' : '已切换：拒绝地理定位（后续触发监管硬拦截）',
     embeddedOffer: `已切换：开户内嵌预筛 = ${val === 'TDC' ? '经典卡 TDC' : val === 'TCG' ? '担保卡 TCG' : '无卡邀约'}`,
     pathBResult: `已切换：存量申卡预筛 = ${{TDC:'通过经典卡',TCG:'降级担保卡',REJECT:'预筛拒批',LIMIT_24H:'单日超次锁24h'}[val]}`,
-    loanEligibility: `已切换：贷款首页资格态 = ${val}`,
+    loanWhitelist: `已切换：个人贷款动态白名单 = ${{IN:'命中白名单',OUT_NEW:'未命中（新户无记录）',OUT_DEVICE:'未命中（设备风险）',OUT_RISK:'未命中（风险评分不足）',REVIEW:'实时复核中'}}[val] || val}`,
+    loanEligibility: `已切换：白名单命中后的贷款资格态 = ${val}`,
     hasExistingLoan: val ? '已切换：模拟已有在途贷款（还款日自动对齐 15 日）' : '已切换：无在途贷款（可自选还款日）',
     disburseChannel: val === 'UALA' ? '已切换：放款至本行账户（秒到）' : '已切换：放款至外部本人银行账户（24 工作小时）'
   };
   addLog(labels[key] || `开关更新：${key}`, key === 'gpsAllowed' && !val ? 'warn' : 'info');
+  if (key === 'loanWhitelist') {
+    S.loan.whitelistDecision = val;
+    S.loan.whitelistCheckedAt = '';
+    S.loan.whitelistCheckId = '';
+  }
   if (key === 'loanEligibility' && val === 'FIXED') S.loan.fixedDialogSeen = false;
   if (key === 'hasExistingLoan' && val) S.loan.alignDialogSeen = false;
   render();
@@ -1499,6 +1524,7 @@ function syncRightPanelControls() {
     cfgGps: S.cfg.gpsAllowed ? 'allow' : 'deny',
     cfgEmbOffer: S.cfg.embeddedOffer,
     cfgPathB: S.cfg.pathBResult,
+    cfgLoanWhitelist: S.cfg.loanWhitelist,
     cfgLoanElig: S.cfg.loanEligibility,
     cfgLoanExisting: S.cfg.hasExistingLoan ? 'yes' : 'no',
     cfgLoanDisburse: S.cfg.disburseChannel
@@ -1663,7 +1689,7 @@ const SCREEN_META = {
   cc_success: ['路径 B · B8 / G6', '信用卡交付闭环', '发卡成功页：即刻前往虚拟信用卡', '不等实体卡邮寄，立即解锁线上消费与钱包绑定。'],
   cc_dashboard: ['用卡闭环 · 卡片中心', '信用卡管理与激活', '虚拟卡敏感信息、冻结、实体卡物流、激活与毕业退保证金', '支持扫二维码或输入 8 位数字码激活实体卡、查看/修改 4 位 NIP（24h 内合作 ATM 同步）；担保卡支持 6 个月毕业退还保证金。'],
   loan_in_call_block: ['个人贷款 · 双节点硬拦截', '防电信诈骗硬阻断', '检测到正在手机通话中，禁止进入贷款或签署合同', 'Ualá 墨西哥专属反诈规则：入口与签约两个节点均实时校验通话状态。'],
-  loan_home: ['个人贷款 · L1', 'Préstamos Personales', '展示可借额度、试算入口与「在途 / 已结清」账单标签', '覆盖 5 类阻断/引导态：未达标养信用、逾期锁定去充值、换机冷静期、额度满、正常或固定额。'],
+  loan_home: ['个人贷款 · L1', 'Préstamos Personales', '先做动态白名单预筛，再决定是否展示预授信额度、试算与申贷入口', '未命中白名单时隐藏额度/试算/申请按钮；命中后仍需在点击申请、征信、OTP、定位与签约节点实时复核。'],
   loan_sic: ['个人贷款 · L2', 'Préstamos Personales', '勾选授权查询墨西哥征信机构（SIC）', '未勾选授权硬阻断，无法进入短信验证与试算。'],
   loan_otp: ['个人贷款 · L3', 'Préstamos Personales', '下发并核验短信动态验证码（NIP）', '确认本人申贷意愿；单日超次将触发锁定阻断。'],
   loan_location: ['个人贷款 · L4', 'Préstamos Personales', '监管强制地理定位权限校验', '拒绝定位或抓取失败硬阻断，无法进入试算器。'],
@@ -1777,7 +1803,20 @@ function goScenario(id) {
   } else if (id === 'loan_flow') {
     S.regStatus = 'ACTIVE';
     S.rfcCompleted = true;
+    S.cfg.loanWhitelist = 'IN';
+    S.loan.whitelistDecision = 'IN';
+    S.loan.otpAttempts = 0;
+    S.loan.otp = '615048';
     addLog('场景 7：直达个人贷款入口（如已开启右侧「模拟通话中」，将立即触发防电诈硬拦截）', 'info');
+    syncRightPanelControls();
+    enterLoansEntry();
+  } else if (id === 'loan_not_whitelisted') {
+    S.regStatus = 'ACTIVE';
+    S.rfcCompleted = true;
+    S.cfg.loanWhitelist = 'OUT_NEW';
+    S.cfg.loanEligibility = 'NORMAL';
+    S.loan.whitelistDecision = 'OUT_NEW';
+    addLog('场景 9：预设个人贷款未命中动态白名单，申贷入口应保持隐藏', 'warn');
     syncRightPanelControls();
     enterLoansEntry();
   } else if (id === 'n4_flow') {
@@ -2992,29 +3031,74 @@ const SCREENS = {
   },
 
   loan_home() {
-    const elig = S.cfg.loanEligibility;
+    const whitelist = S.cfg.loanWhitelist;
+    const whitelistOpen = whitelist === 'IN';
+    const whitelistMeta = {
+      IN: { tone: 'green', titleZh: '当前命中个人贷款动态白名单', titleEs: 'Estás dentro de la lista dinámica de préstamos', bodyZh: '已通过入口前预筛，但点击申请、签约和放款前仍会再次实时复核。', bodyEs: 'Pasaste la preevaluación de entrada, pero revisaremos tu elegibilidad otra vez antes de solicitar y firmar.' },
+      OUT_NEW: { tone: 'amber', titleZh: '当前未命中：账户记录不足', titleEs: 'No estás en la lista: historial insuficiente', bodyZh: '暂不展示个人贷款申请入口。继续使用 Ualá 消费、转账、缴费并保持账户活跃，系统会持续动态评估。', bodyEs: 'Por ahora no mostramos la solicitud. Usa Ualá para pagos, transferencias y compras para crear historial.' },
+      OUT_DEVICE: { tone: 'blue', titleZh: '当前未命中：设备风险保护', titleEs: 'No estás en la lista: protección por cambio de dispositivo', bodyZh: '检测到近期换机或设备环境变化，进入安全观察期，暂不开放试算和申请。', bodyEs: 'Detectamos un cambio reciente de dispositivo. Durante la revisión de seguridad no habilitamos la simulación.' },
+      OUT_RISK: { tone: 'red', titleZh: '当前未命中：本次风险评分不足', titleEs: 'No estás en la lista: evaluación de riesgo insuficiente', bodyZh: '当前不开放个人贷款申请，不代表账户被关闭；后续会基于新的账户行为重新评估。', bodyEs: 'Por ahora no hay una oferta de préstamo. Tu cuenta sigue activa y volveremos a evaluar tu perfil.' },
+      REVIEW: { tone: 'blue', titleZh: '实时复核中：暂不展示申请入口', titleEs: 'Revisión en tiempo real: solicitud no disponible', bodyZh: '后台正在复核账户行为与设备安全信号，结果返回前不展示额度、试算器或申贷按钮。', bodyEs: 'Estamos revisando señales de actividad y seguridad. No mostramos monto ni solicitud hasta terminar.' }
+    }[whitelist] || {};
+    const checkTime = S.loan.whitelistCheckedAt || t('尚未执行本次实时复核', 'Sin revisión en esta sesión');
+    const offerAmt = S.cfg.loanEligibility === 'FIXED' ? 6000 : 15000;
+    const list = S.loan.tab === 'active' ? S.loan.activeLoans : S.loan.closedLoans;
     let heroCard = '';
-    if (elig === 'NOT_ELIGIBLE') {
-      heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('暂未开放贷款额度','Todavía no tenés opciones de crédito')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('建议多使用账户收付和消费积累财务记录，系统将持续评估开放。','Antes, es necesario crear un historial financiero.')}</p></div>`;
-    } else if (elig === 'OVERDUE') {
-      heroCard = `<div class="u-card red-tint"><h3 class="p-title" style="font-size:16px;color:#B91C1C;">${t('逾期锁定 · 请先结清欠款', 'Pago pendiente · Ponte al día')}</h3><p class="p-sub" style="margin-bottom:10px;">${bi('结清当前逾期金额后方可重新测算可借额度。','Para saber cuánto puedes pedir tienes que ponerte al día.')}</p><button class="u-btn danger" onclick="S.balance+=2000;addLog('模拟充值 +$2,000 用于结清逾期','ok');showToast('已模拟充值 +$2,000','Depósito simulado de +$2,000 acreditado')">${biInline('立即充值', 'Ingresar dinero')}</button></div>`;
-    } else if (elig === 'DEVICE_COOLING') {
-      heroCard = `<div class="u-card blue-tint"><h3 class="p-title" style="font-size:16px;">${t('换机安全保护期', 'Revisión de seguridad')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('检测到近期更换新设备，系统正在重新评估你的信贷选项，暂屏蔽试算入口。','Estamos revisando opciones de crédito para tu perfil.')}</p></div>`;
-    } else if (elig === 'LIMIT_FULL') {
-      heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('可用额度已用尽','Alcanzaste tu límite disponible')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('结清现有在途分期后，可再次申请新贷款。','Si tienes mensualidades activas, podrías solicitarlo al terminar de pagarlas.')}</p></div>`;
+
+    const whitelistCard = `
+      <div class="u-card ${whitelistMeta.tone}-tint" style="border-left:4px solid ${whitelistMeta.tone==='green'?'#008057':whitelistMeta.tone==='amber'?'#D97706':whitelistMeta.tone==='red'?'#DC2626':'#2563EB'};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div>
+            <div style="font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;opacity:.8;">${t('入口前动态预筛', 'Preevaluación de entrada')}</div>
+            <h3 class="p-title" style="font-size:15px;margin:3px 0 5px;">${bi(whitelistMeta.titleZh, whitelistMeta.titleEs)}</h3>
+          </div>
+          <span class="badge ${whitelistMeta.tone}">${whitelistOpen ? t('已命中', 'Elegible') : t('未开放', 'No disponible')}</span>
+        </div>
+        <p class="p-sub" style="margin:0 0 8px;">${bi(whitelistMeta.bodyZh, whitelistMeta.bodyEs)}</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px;color:#475569;line-height:1.35;">
+          <div><strong>${t('复核时间', 'Última revisión')}</strong><br/>${checkTime}</div>
+          <div><strong>${t('复核编号', 'ID de revisión')}</strong><br/>${S.loan.whitelistCheckId || t('等待进入贷款专区', 'Pendiente al ingresar')}</div>
+        </div>
+        <div style="display:flex;gap:7px;margin-top:10px;">
+          <button class="u-btn sm soft" style="flex:1;" onclick="openLoanWhitelistDetail()">${t('查看准入规则', 'Ver criterios')}</button>
+          <button class="u-btn sm ${whitelistOpen?'emerald':'primary'}" style="flex:1;" onclick="refreshLoanWhitelist()">${t('重新实时复核', 'Revisar ahora')}</button>
+        </div>
+      </div>`;
+
+    if (!whitelistOpen) {
+      heroCard = whitelistCard;
+    } else if (S.cfg.loanEligibility === 'NOT_ELIGIBLE') {
+      heroCard = whitelistCard + `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('白名单命中，但本次实时复核未放行','Preevaluación superada, pero la revisión no liberó una oferta')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('暂不展示额度和申请按钮。继续使用账户并等待系统下一次动态评估。','No mostramos monto ni solicitud por ahora. Sigue usando tu cuenta y espera una nueva evaluación.')}</p></div>`;
+    } else if (S.cfg.loanEligibility === 'OVERDUE') {
+      heroCard = whitelistCard + `<div class="u-card red-tint"><h3 class="p-title" style="font-size:16px;color:#B91C1C;">${t('逾期锁定 · 请先结清欠款', 'Pago pendiente · Ponte al día')}</h3><p class="p-sub" style="margin-bottom:10px;">${bi('白名单命中，但现有逾期状态覆盖了本次申贷资格；结清后才会重新计算。','Estás en la lista, pero un saldo vencido bloquea la nueva solicitud hasta ponerte al día.')}</p><button class="u-btn danger" onclick="S.balance+=2000;addLog('模拟充值 +$2,000 用于结清逾期','ok');showToast('已模拟充值 +$2,000','Depósito simulado de +$2,000 acreditado');render()">${biInline('立即充值', 'Ingresar dinero')}</button></div>`;
+    } else if (S.cfg.loanEligibility === 'DEVICE_COOLING') {
+      heroCard = whitelistCard + `<div class="u-card blue-tint"><h3 class="p-title" style="font-size:16px;">${t('换机安全保护期', 'Revisión de seguridad')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('白名单暂不等于立即放款资格。检测到近期更换新设备，系统正在重新评估，暂屏蔽试算入口。','Estar en la lista no garantiza una oferta inmediata. Estamos revisando tu nuevo dispositivo.')}</p></div>`;
+    } else if (S.cfg.loanEligibility === 'LIMIT_FULL') {
+      heroCard = whitelistCard + `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('可用额度已用尽','Alcanzaste tu límite disponible')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('白名单命中，但现有在途额度已占满；结清现有分期后才可再次申请。','Estás en la lista, pero tu límite ya está utilizado. Podrás volver a solicitar al liquidar tus préstamos activos.')}</p></div>`;
     } else {
-      const offerAmt = elig === 'FIXED' ? 6000 : 15000;
-      heroCard = `
+      heroCard = whitelistCard + `
         <div class="balance-card" style="background:linear-gradient(135deg,#006644 0%,#008057 58%,#3CC890 100%);box-shadow:0 12px 24px rgba(0,128,87,0.24);">
-          <div class="bal-top"><span>${biInline('当前可借额度（示例）','Puedes pedir:')}</span><span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${elig==='FIXED' ? t('唯一固定额', 'Monto único') : t('自由区间', 'Rango flexible')}</span></div>
+          <div class="bal-top"><span>${biInline('实时预授信可借额度（示例）','Oferta preevaluada en tiempo real:')}</span><span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${S.cfg.loanEligibility==='FIXED' ? t('唯一固定额', 'Monto único') : t('动态区间', 'Rango dinámico')}</span></div>
           <div class="bal-amount">${fmtMoney(offerAmt)}</div>
-          <button class="u-btn" style="background:#FFFFFF;color:#008057;" onclick="startLoanApplication()">${biInline('开始试算并申请贷款', 'Simular préstamo')}</button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 12px;font-size:11px;color:rgba(255,255,255,.88);">
+            <div>${t('资格来源', 'Origen')}<br/><strong>${t('账户行为 + 实时风控', 'Actividad + riesgo en tiempo real')}</strong></div>
+            <div>${t('有效期（示例）', 'Vigencia (ejemplo)')}<br/><strong>${S.loan.offerExpiresAt}</strong></div>
+          </div>
+          <button class="u-btn" style="background:#FFFFFF;color:#008057;" onclick="startLoanApplication()">${biInline('开始试算并申请贷款', 'Simular y solicitar')}</button>
         </div>`;
     }
 
-    const list = S.loan.tab === 'active' ? S.loan.activeLoans : S.loan.closedLoans;
     return `
       ${heroCard}
+      <div class="u-card" style="padding:11px 12px;background:#F8FAFC;">
+        <div style="font-size:12px;font-weight:800;margin-bottom:7px;">${t('申请前会检查什么？', '¿Qué validamos antes de solicitar?')}</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;font-size:11.5px;color:#475569;line-height:1.35;">
+          <div>✓ ${t('RFC 与账户层级', 'RFC y nivel de cuenta')}</div>
+          <div>✓ ${t('账户活跃与还款记录', 'Actividad y pagos')}</div>
+          <div>✓ ${t('设备与异常风险信号', 'Dispositivo y fraude')}</div>
+          <div>✓ ${t('征信授权、OTP、定位', 'SIC, OTP y ubicación')}</div>
+        </div>
+      </div>
       <div class="tab-bar">
         <button class="${S.loan.tab==='active'?'active':''}" onclick="S.loan.tab='active';render()">${biInline(`在途贷款 (${S.loan.activeLoans.length})`, `En curso (${S.loan.activeLoans.length})`)}</button>
         <button class="${S.loan.tab==='closed'?'active':''}" onclick="S.loan.tab='closed';render()">${biInline(`已结清 (${S.loan.closedLoans.length})`, `Finalizados (${S.loan.closedLoans.length})`)}</button>
@@ -3063,7 +3147,8 @@ const SCREENS = {
         </div>
         <button class="u-btn sm soft" onclick="openLoanOtpLimitModal()">${t('演练：触发单日验证超次锁定', 'Simular límite diario de intentos')}</button>
       </div>
-      <button class="u-btn emerald" onclick="addLog('贷款 L3：短信验证码（NIP）核验通过','ok');go('loan_location')">${biInline('验证并继续', 'Continuar')}</button>
+      <div style="font-size:11px;color:#64748B;margin:7px 0 9px;">${t(`已尝试 ${S.loan.otpAttempts}/3 次 · 演示验证码：615048`, `Intentos ${S.loan.otpAttempts}/3 · Código demo: 615048`)}</div>
+      <button class="u-btn emerald" onclick="verifyLoanOtp()">${biInline('验证并继续', 'Continuar')}</button>
     `;
   },
 
@@ -3159,7 +3244,7 @@ const SCREENS = {
         <div class="kv-row"><span class="kv-k">${t('总利息 / 16% IVA', 'Intereses totales / IVA 16%')}</span><span class="kv-v">${fmtMoney(c.totalInterest)} / ${fmtMoney(c.totalIva)}</span></div>
         <div class="kv-row"><span class="kv-k">${t('总还款额（示例）', 'Total a pagar (ejemplo)')}</span><span class="kv-v" style="color:#008057;font-size:15.5px;">${fmtMoney(c.totalPay)}</span></div>
       </div>
-      <button class="u-btn emerald" onclick="go('loan_contract')">${biInline('无误，前往签约', 'Continuar')}</button>
+      <button class="u-btn emerald" onclick="enterLoanContract()">${biInline('无误，前往签约', 'Continuar')}</button>
     `;
   },
 
@@ -3571,6 +3656,55 @@ function graduateTcgCard() {
 }
 
 // -------- LOAN ACTIONS --------
+const LOAN_WHITELIST_COPY = {
+  IN: { zh: '命中动态白名单：展示预授信额度，但申请前仍会实时复核。', es: 'Dentro de la lista dinámica: se muestra una oferta, sujeta a revisión en tiempo real.' },
+  OUT_NEW: { zh: '未命中白名单：账户历史不足，当前隐藏申贷入口。', es: 'Fuera de la lista: historial insuficiente; la solicitud permanece oculta.' },
+  OUT_DEVICE: { zh: '未命中白名单：设备安全保护期，当前隐藏申贷入口。', es: 'Fuera de la lista: protección por dispositivo; la solicitud permanece oculta.' },
+  OUT_RISK: { zh: '未命中白名单：当前风险评分不足，当前隐藏申贷入口。', es: 'Fuera de la lista: evaluación de riesgo insuficiente; la solicitud permanece oculta.' },
+  REVIEW: { zh: '实时复核中：结果返回前不展示额度或申贷入口。', es: 'Revisión en curso: no mostramos monto ni solicitud hasta terminar.' }
+};
+function loanWhitelistIsOpen() {
+  return S.cfg.loanWhitelist === 'IN';
+}
+function loanEligibilityAllowsApplication() {
+  return !['NOT_ELIGIBLE', 'OVERDUE', 'DEVICE_COOLING', 'LIMIT_FULL'].includes(S.cfg.loanEligibility);
+}
+function runLoanWhitelistCheck(node) {
+  const decision = S.cfg.loanWhitelist;
+  S.loan.whitelistDecision = decision;
+  S.loan.whitelistCheckedAt = '2026-12-29 09:41';
+  S.loan.whitelistCheckId = 'WL-20261229-' + String(100 + (S.logs.length % 900));
+  const copy = LOAN_WHITELIST_COPY[decision] || LOAN_WHITELIST_COPY.REVIEW;
+  addLog(`贷款白名单实时复核（${node}）：${copy.zh}`, decision === 'IN' ? 'ok' : 'warn');
+  return decision === 'IN';
+}
+function refreshLoanWhitelist() {
+  if (S.cfg.inCall) {
+    addLog('🚨 白名单复核被防电诈规则拦截：通话中不返回贷款资格结果', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  runLoanWhitelistCheck('手动刷新');
+  render();
+  showToast(loanWhitelistIsOpen() ? '已命中动态白名单，展示实时预授信' : '当前未命中白名单，申贷入口保持隐藏', loanWhitelistIsOpen() ? 'Lista dinámica confirmada' : 'Solicitud no disponible');
+}
+function openLoanWhitelistDetail() {
+  const decision = S.cfg.loanWhitelist;
+  const copy = LOAN_WHITELIST_COPY[decision] || LOAN_WHITELIST_COPY.REVIEW;
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">${biInline('个人贷款动态白名单', 'Lista dinámica de préstamos')}</h3>
+    <p class="p-sub">${bi(copy.zh, copy.es)}</p>
+    <div class="u-card" style="font-size:12px;line-height:1.55;background:#F8FAFC;">
+      <strong>${t('本次入口前检查', 'Validaciones antes de mostrar la oferta')}</strong><br/>
+      1. ${t('账户已激活且 RFC 完整', 'Cuenta activa y RFC completo')}<br/>
+      2. ${t('账户活跃度、余额流转与历史还款表现', 'Actividad, movimientos y pagos históricos')}<br/>
+      3. ${t('设备变更、异常登录与反诈信号', 'Cambios de dispositivo, accesos y antifraude')}<br/>
+      4. ${t('本次实时复核结果决定是否展示额度/试算入口', 'La revisión en tiempo real decide si se muestran monto y simulador')}
+    </div>
+    <div class="u-card blue-tint" style="font-size:11.5px;line-height:1.45;">${t('演示说明：右侧控制台可切换白名单命中、未命中原因和实时复核中。即使命中，进入征信授权、OTP、定位与签约时仍会再次校验。', 'Demo: cambia el resultado desde la consola derecha. Aunque seas elegible, validaremos de nuevo SIC, OTP, ubicación y firma.')}</div>
+    <button class="u-btn primary" onclick="closeModal()">${t('知道了', 'Entendido')}</button>
+  `, true);
+}
 function enterLoansEntry() {
   if (!S.rfcCompleted) {
     addLog('⚠️ 贷款前置拦截：尚未补全税务资料 RFC，引导先补税', 'warn');
@@ -3589,6 +3723,7 @@ function enterLoansEntry() {
     go('loan_in_call_block');
     return;
   }
+  runLoanWhitelistCheck('进入贷款专区');
   go('loan_home', false);
 }
 function startLoanApplication() {
@@ -3597,8 +3732,52 @@ function startLoanApplication() {
     go('loan_in_call_block');
     return;
   }
+  if (!runLoanWhitelistCheck('点击申请')) {
+    go('loan_home', false);
+    showToast('当前不在个人贷款白名单，暂不开放申请', 'No estás en la lista; solicitud no disponible');
+    return;
+  }
+  if (!loanEligibilityAllowsApplication()) {
+    addLog('⛔ 贷款申请前实时复核未放行：当前资格态不允许进入征信授权', 'warn');
+    render();
+    showToast('实时复核未放行，暂不进入申贷流程', 'La revisión no liberó la solicitud');
+    return;
+  }
   S.loan.sicChecked = false;
   go('loan_sic');
+}
+function verifyLoanOtp() {
+  if (S.loan.otpAttempts >= 3) {
+    openLoanOtpLimitModal();
+    return;
+  }
+  if (String(S.loan.otp || '') !== '615048') {
+    S.loan.otpAttempts += 1;
+    addLog(`⛔ 贷款 L3：短信验证码错误（第 ${S.loan.otpAttempts} 次）`, 'warn');
+    if (S.loan.otpAttempts >= 3) {
+      openLoanOtpLimitModal();
+      return;
+    }
+    showToast('验证码不正确，请重试', 'Código incorrecto, intenta de nuevo');
+    render();
+    return;
+  }
+  addLog('贷款 L3：短信验证码（NIP）核验通过', 'ok');
+  go('loan_location');
+}
+function enterLoanContract() {
+  if (S.cfg.inCall) {
+    addLog('🚨 进入签约前防电诈复核：通话中禁止继续', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  if (!runLoanWhitelistCheck('确认贷款摘要') || !loanEligibilityAllowsApplication()) {
+    addLog('⛔ 贷款摘要确认时实时复核未通过，返回贷款首页', 'block');
+    go('loan_home', false);
+    showToast('资格已变化，暂不开放签约', 'Tu elegibilidad cambió; la firma no está disponible');
+    return;
+  }
+  go('loan_contract');
 }
 function openLoanOtpLimitModal() {
   addLog('⛔ 贷款 L3：已演练触发「短信验证单日超次锁定」', 'block');
@@ -3609,6 +3788,17 @@ function openLoanOtpLimitModal() {
   `, true);
 }
 function enterLoanSimulator() {
+  if (S.cfg.inCall) {
+    addLog('🚨 进入试算器前防电诈复核：通话中禁止继续', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  if (!runLoanWhitelistCheck('进入试算器') || !loanEligibilityAllowsApplication()) {
+    addLog('⛔ 进入试算器前实时复核未放行', 'warn');
+    go('loan_home', false);
+    showToast('实时复核未放行，试算器暂不可用', 'La simulación no está disponible');
+    return;
+  }
   go('loan_simulator');
   if (S.cfg.loanEligibility === 'FIXED' && !S.loan.fixedDialogSeen) {
     S.loan.fixedDialogSeen = true;
@@ -3643,6 +3833,12 @@ function submitLoanContract() {
   if (S.cfg.inCall) {
     addLog('🚨 签约二次防电诈硬拦截：点击放款瞬间检测到正在通话中，已紧急阻断签约！', 'block');
     go('loan_in_call_block');
+    return;
+  }
+  if (!runLoanWhitelistCheck('点击签约')) {
+    addLog('⛔ 签约前动态白名单复核未通过，已阻断放款', 'block');
+    go('loan_home', false);
+    showToast('签约前复核未通过，已阻断放款', 'No pasaste la revisión previa a la firma');
     return;
   }
   const c = calcLoan(S.loan.amount, S.loan.term);
@@ -3699,7 +3895,7 @@ function openMoreMenu() {
 
 // Init
 syncRightPanelControls();
-addLog('交互原型已就绪：可点击左侧手机操作，或使用右侧 8 个快捷场景与风控开关。', 'info');
+addLog('交互原型已就绪：可点击左侧手机操作，或使用右侧 9 个快捷场景与风控开关。', 'info');
 render();
 </script>
 </body>
