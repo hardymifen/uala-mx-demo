@@ -1073,8 +1073,8 @@
     <div class="phone-bezel">
       <div class="phone-screen" id="phoneScreen">
         <div class="in-call-banner" id="inCallBanner">
-          <span>📞 正在通话中 · 00:42（防电诈拦截演练）</span>
-          <button onclick="toggleInCall(false)" style="background:rgba(255,255,255,0.22);border:none;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">挂断</button>
+          <span id="inCallBannerText">📞 正在通话中 · 00:42（防电诈拦截演练）</span>
+          <button id="inCallHangupBtn" onclick="toggleInCall(false)" style="background:rgba(255,255,255,0.22);border:none;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">挂断</button>
         </div>
         <div class="status-bar" id="statusBar">
           <span>9:41</span>
@@ -1356,7 +1356,7 @@ function defaultState() {
       alignDialogSeen: false,
       activeLoans: [],
       closedLoans: [
-        { id: 'LN-2025-019', amount: 5000, term: 6, monthly: 985, status: '已结清', date: '2025-11-15' }
+        { id: 'LN-2025-019', amount: 5000, term: 6, monthly: 985, statusZh: '已结清', statusEs: 'Finalizado', date: '2025-11-15' }
       ],
       lastDisbursed: null
     },
@@ -1378,6 +1378,9 @@ function fmtMoney(n) {
 }
 function fmtInt(n) {
   return '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
+}
+function t(zh, es) {
+  return S.lang === 'es' ? es : zh;
 }
 function bi(zh, es) {
   return `<span class="zh-only">${zh}<span class="es-hint">${es}</span></span><span class="es-only">${es}</span>`;
@@ -1409,9 +1412,9 @@ function renderLogs() {
     `<div class="log-item ${l.level}"><span class="log-time">${l.t}</span><span>${l.msg}</span></div>`
   ).join('');
 }
-function showToast(msg) {
+function showToast(msg, esMsg) {
   const el = document.getElementById('phoneToast');
-  el.textContent = msg;
+  el.textContent = S.lang === 'es' ? (esMsg || msg) : msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
@@ -1440,11 +1443,21 @@ function renderModal() {
     <div class="phone-sheet">${modalCenter ? '' : '<div class="sheet-handle"></div>'}${modalHtml}</div>
   </div>`;
 }
+function renderInCallBanner() {
+  const b = document.getElementById('inCallBanner');
+  if (!b) return;
+  b.classList.toggle('show', S.cfg.inCall);
+  const txt = document.getElementById('inCallBannerText');
+  const btn = document.getElementById('inCallHangupBtn');
+  if (txt) txt.textContent = t('📞 正在通话中 · 00:42（防电诈拦截演练）', '📞 Llamada en curso · 00:42');
+  if (btn) btn.textContent = t('挂断', 'Colgar');
+}
 function setLang(lang) {
   S.lang = lang;
   document.body.className = lang === 'es' ? 'lang-es' : 'lang-zh';
   document.getElementById('langZhBtn').classList.toggle('active', lang === 'zh');
   document.getElementById('langEsBtn').classList.toggle('active', lang === 'es');
+  renderInCallBanner();
   render();
 }
 function updateCfg(key, val) {
@@ -1466,7 +1479,7 @@ function toggleInCall(force) {
   const next = typeof force === 'boolean' ? force : !S.cfg.inCall;
   S.cfg.inCall = next;
   syncRightPanelControls();
-  document.getElementById('inCallBanner').classList.toggle('show', next);
+  renderInCallBanner();
   addLog(next ? '📞 已开启「通话中」模拟：贷款入口与签约将触发双节点防电诈硬拦截！' : '已挂断模拟通话，贷款通道恢复正常。', next ? 'block' : 'ok');
   render();
 }
@@ -1498,7 +1511,7 @@ function syncRightPanelControls() {
   if (tcgBal && ['8000', '1200', '0'].includes(String(S.balance))) {
     tcgBal.value = String(S.balance);
   }
-  document.getElementById('inCallBanner').classList.toggle('show', S.cfg.inCall);
+  renderInCallBanner();
 }
 
 function go(screen, pushHist = true) {
@@ -1572,31 +1585,31 @@ function simulateExitAtBreakpoint(resumeScreen, status, logMsg) {
   S.resumeScreen = resumeScreen;
   addLog(`🚪 ${logMsg}（点击欢迎页「登录」即可测试拦截与续办）`, 'warn');
   go('welcome', false);
-  showToast('已模拟退出 App，点「登录」验证断点拦截');
+  showToast('已模拟退出 App，点「登录」验证断点拦截', 'Sesión cerrada. Toca Iniciar sesión para probar');
 }
 
 function handleLoginFromWelcome() {
   if (S.regStatus === 'NONE') {
-    showToast('当前尚无注册记录，请先点「创建账户」或用右侧快捷场景演练');
+    showToast('当前尚无注册记录，请先点「创建账户」或用右侧快捷场景演练', 'Aún no tienes cuenta. Toca Crear cuenta');
     addLog('尝试登录：尚未注册，引导先创建账户', 'warn');
     return;
   }
   if (S.regStatus === 'EMAIL_UNVERIFIED') {
     addLog('⛔ 登录拦截：邮箱尚未验证，禁止进入首页，跳回邮箱验证等待页', 'block');
     go('signup_email_verify', false);
-    showToast('邮箱尚未完成验证，无法进入首页');
+    showToast('邮箱尚未完成验证，无法进入首页', 'Valida tu email antes de continuar');
     return;
   }
   if (S.regStatus === 'EMAIL_PASS_ONLY') {
     addLog('🔄 断点续办生效：已建好邮箱密码但未开户，禁止进首页，直接接续第 4 步（手机号验证）！', 'warn');
     go('signup_phone', false);
-    showToast('检测到未完成开户，已接续第 4 步');
+    showToast('检测到未完成开户，已接续第 4 步', 'Retomando tu registro en validación de celular');
     return;
   }
   if (S.regStatus === 'KYC_IN_PROGRESS') {
     addLog(`🔄 断点续办生效：后台识别到已填字段清单，直接跳回中断步骤继续补资料（不可进首页）`, 'warn');
     go(S.resumeScreen, false);
-    showToast('已按后台进度接续未完成步骤');
+    showToast('已按后台进度接续未完成步骤', 'Retomando tu registro donde lo dejaste');
     return;
   }
   if (S.regStatus === 'PENDING_REVIEW') {
@@ -1607,7 +1620,7 @@ function handleLoginFromWelcome() {
   if (S.regStatus === 'PENDING_PIN') {
     addLog('🔐 最后一道门禁拦截：银行户已生成但未设应用安全密码，强制拦截补设密码！', 'block');
     go('signup_security_pin', false);
-    showToast('须先设置安全密码才可进入首页');
+    showToast('须先设置安全密码才可进入首页', 'Crea tu clave de seguridad para continuar');
     return;
   }
   addLog('✅ 登录成功，进入 Ualá 墨西哥首页', 'ok');
@@ -1728,14 +1741,14 @@ function goScenario(id) {
     addLog('场景 2：已预设「停在第 3 步退出」断点，点击手机内「登录」可验证拦截并接续第 4 步！', 'warn');
     syncRightPanelControls();
     go('welcome', false);
-    showToast('已模拟第 3 步退出，点「登录」验证断点');
+    showToast('已模拟第 3 步退出，点「登录」验证断点', 'Salida simulada en el paso 3; toca Iniciar sesión para validar');
   } else if (id === 'bp_step10_11') {
     openModal(`
-      <h3 class="p-title" style="font-size:17px;">选择要演练的开户后段断点</h3>
-      <p class="p-sub">点击后将把账号切换为对应状态并退回登录页，再点手机内「登录」即可体验强拦截。</p>
+      <h3 class="p-title" style="font-size:17px;">${t('选择要演练的开户后段断点', 'Elige el punto de interrupción a probar')}</h3>
+      <p class="p-sub">${t('点击后将把账号切换为对应状态并退回登录页，再点手机内「登录」即可体验强拦截。', 'Al seleccionar una opción volverás al inicio; toca "Iniciar sesión" para comprobar el bloqueo.')}</p>
       <div style="display:flex;flex-direction:column;gap:9px;">
-        <button class="u-btn primary" onclick="closeModal();S.regStatus='PENDING_REVIEW';S.resumeScreen='signup_pending_locked';addLog('场景 3A：预设第 10 步后台审核排队态','warn');go('welcome',false);showToast('点「登录」验证审核排队锁定');">演练 A：第 10 步审核排队（重登锁定等待页）</button>
-        <button class="u-btn coral" onclick="closeModal();S.regStatus='PENDING_PIN';S.resumeScreen='signup_security_pin';addLog('场景 3B：预设第 11 步前「已建户未设安全码」','warn');go('welcome',false);showToast('点「登录」验证未设密拦截首页');">演练 B：第 11 步未设安全码（强拦禁止进首页）</button>
+        <button class="u-btn primary" onclick="closeModal();S.regStatus='PENDING_REVIEW';S.resumeScreen='signup_pending_locked';addLog('场景 3A：预设第 10 步后台审核排队态','warn');go('welcome',false);showToast('点「登录」验证审核排队锁定','Toca Iniciar sesión para validar el bloqueo de revisión');">${t('演练 A：第 10 步审核排队（重登锁定等待页）', 'Caso A: Paso 10 en revisión (bloqueado)')}</button>
+        <button class="u-btn coral" onclick="closeModal();S.regStatus='PENDING_PIN';S.resumeScreen='signup_security_pin';addLog('场景 3B：预设第 11 步前「已建户未设安全码」','warn');go('welcome',false);showToast('点「登录」验证未设密拦截首页','Toca Iniciar sesión para validar NIP pendiente');">${t('演练 B：第 11 步未设安全码（强拦禁止进首页）', 'Caso B: Paso 11 sin clave de seguridad')}</button>
       </div>
     `, true);
   } else if (id === 'home_no_rfc') {
@@ -1907,15 +1920,16 @@ function render() {
 const SCREENS = {
   // -------- STEP 0-1: WELCOME --------
   welcome() {
+    const bpMap = {
+      EMAIL_UNVERIFIED: t('邮箱未验证', 'Email sin verificar'),
+      EMAIL_PASS_ONLY: t('已过第 3 步（仅建邮箱密码，未开户）', 'Solo email y contraseña (cuenta no creada)'),
+      KYC_IN_PROGRESS: t('第 4~8 步实名资料补充中', 'Registro de identidad en curso'),
+      PENDING_REVIEW: t('第 10 步后台审核排队锁定', 'Validación de identidad pendiente'),
+      PENDING_PIN: t('第 11 步前（已建户未设安全码）', 'Falta crear tu clave de seguridad')
+    };
     const bpBadge = S.regStatus !== 'NONE' && S.regStatus !== 'ACTIVE'
       ? `<div style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.45);border-radius:12px;padding:10px 12px;font-size:12px;margin-bottom:12px;">
-          📌 <strong>模拟当前断点状态：</strong>${{
-            EMAIL_UNVERIFIED:'邮箱未验证',
-            EMAIL_PASS_ONLY:'已过第 3 步（仅建邮箱密码，未开户）',
-            KYC_IN_PROGRESS:'第 4~8 步实名资料补充中',
-            PENDING_REVIEW:'第 10 步后台审核排队锁定',
-            PENDING_PIN:'第 11 步前（已建户未设安全码）'
-          }[S.regStatus]} — 点击下方「登录」验证拦截效果。
+          📌 <strong>${t('当前状态：', 'Estado actual: ')}</strong>${bpMap[S.regStatus]} — ${t('点击下方「登录」验证拦截效果。', 'Toca Iniciar sesión para continuar.')}
          </div>`
       : '';
     return `
@@ -1926,14 +1940,13 @@ const SCREENS = {
             <span class="welcome-country">🇲🇽 México</span>
           </div>
           <div class="welcome-card-art">
-            <div style="font-size:11.5px;opacity:0.88;margin-bottom:6px;">持牌商业银行 · 受 CNBV / Banxico 监管</div>
+            <div style="font-size:11.5px;opacity:0.88;margin-bottom:6px;">${t('持牌商业银行 · 受 CNBV / Banxico 监管', 'Banco regulado por CNBV y Banxico')}</div>
             <div style="font-size:24px;font-weight:900;line-height:1.25;margin-bottom:8px;">
               ${bi('你的钱，一站式掌管与增长', 'Tu dinero, en un solo lugar')}
             </div>
             <div style="font-size:12.5px;line-height:1.5;opacity:0.95;">
-              • N2 / N4 银行存款账户（IPAB 保障最高 400,000 UDIS）<br/>
-              • 免年费经典信用卡 / 保证金计息担保卡<br/>
-              • 极速个人现金分期与账户日日生息
+              ${t('• N2 / N4 银行存款账户（IPAB 保障最高 400,000 UDIS）<br/>• 免年费经典信用卡 / 保证金计息担保卡<br/>• 极速个人现金分期与账户日日生息',
+                  '• Cuenta de depósito N2 / N4 protegida por el IPAB hasta 400,000 UDIS<br/>• Tarjeta de crédito sin anualidad / Garantizada con rendimiento<br/>• Préstamos personales al instante y rendimientos diarios')}
             </div>
           </div>
           ${bpBadge}
@@ -1946,7 +1959,7 @@ const SCREENS = {
             ${biInline('登录已有账户（测断点续办）', 'Iniciar sesión')}
           </button>
           <div style="text-align:center;font-size:11px;opacity:0.8;margin-top:4px;">
-            Ualá, S.A., Institución de Banca Múltiple · 墨西哥版 v3.671.1
+            ${t('Ualá, S.A., Institución de Banca Múltiple · 墨西哥版 v3.671.1', 'Ualá, S.A., Institución de Banca Múltiple · México v3.671.1')}
           </div>
         </div>
       </div>
@@ -1992,19 +2005,19 @@ const SCREENS = {
       </div>
       <div class="u-card ${S.emailVerified ? 'green-tint' : 'blue-tint'}">
         <div style="font-size:13px;font-weight:700;color:${S.emailVerified ? '#065F46' : '#1E40AF'};margin-bottom:6px;">
-          ${S.emailVerified ? '✅ 已检测到你点击了邮箱验证链接！' : '⏳ 等待点击邮件内的验证链接（脆弱断点）'}
+          ${S.emailVerified ? t('✅ 已检测到你点击了邮箱验证链接！', '✅ ¡Tu email ha sido verificado!') : t('⏳ 等待点击邮件内的验证链接（脆弱断点）', '⏳ Esperando verificación desde tu correo')}
         </div>
         <div style="font-size:12px;color:#334155;line-height:1.45;">
           ${S.emailVerified
-            ? '点击下方「我已验证邮箱」即可进入第 3 步设置登录密码。'
-            : '在未完成验证前直接退出并重登会被拦截；若此时「更换注册邮箱」，则需从头重写邮箱和密码。'}
+            ? t('点击下方「我已验证邮箱」即可进入第 3 步设置登录密码。', 'Presiona "Ya validé mi mail" para crear tu contraseña.')
+            : t('在未完成验证前直接退出并重登会被拦截；若此时「更换注册邮箱」，则需从头重写邮箱和密码。', 'Sigue las instrucciones que te enviamos a tu correo para validarlo y continuar.')}
         </div>
-        ${!S.emailVerified ? `<button class="u-btn soft" style="margin-top:10px;" onclick="S.emailVerified=true;addLog('模拟用户在邮箱内点击了验证链接','ok');render();">模拟：在邮箱中点击验证链接</button>` : ''}
+        ${!S.emailVerified ? `<button class="u-btn soft" style="margin-top:10px;" onclick="S.emailVerified=true;addLog('模拟用户在邮箱内点击了验证链接','ok');render();">${t('模拟：在邮箱中点击验证链接', 'Simular clic en el enlace de verificación')}</button>` : ''}
       </div>
       <div style="display:flex;flex-direction:column;gap:9px;">
         <button class="u-btn primary" onclick="confirmEmailVerified()">${biInline('我已验证邮箱', 'Ya validé mi mail')}</button>
         <button class="u-btn secondary" onclick="resendEmail()">
-          ${S.resendCountdown > 0 ? `重新发送邮件 (00:${String(S.resendCountdown).padStart(2,'0')})` : biInline('重新发送邮件', 'Reenviar el correo')}
+          ${S.resendCountdown > 0 ? `${t('重新发送邮件','Reenviar correo')} (00:${String(S.resendCountdown).padStart(2,'0')})` : biInline('重新发送邮件', 'Reenviar el correo')}
         </button>
         <button class="u-btn ghost" style="color:#CA2B2B;" onclick="openChangeEmailModal()">
           ${biInline('更换注册邮箱（将清空进度重来）', 'Cambiar mi email de registro')}
@@ -2031,12 +2044,13 @@ const SCREENS = {
         </div>
       </div>
       <div class="u-card amber-tint">
-        <div style="font-size:12.5px;font-weight:700;color:#92400E;margin-bottom:4px;">⚠️ 关键里程碑说明（第 3 步）</div>
+        <div style="font-size:12.5px;font-weight:700;color:#92400E;margin-bottom:4px;">${t('⚠️ 关键里程碑说明（第 3 步）', '⚠️ Aviso importante')}</div>
         <div style="font-size:12px;color:#78350F;line-height:1.45;">
-          设置完登录密码，<strong>仍未完成 App 注册和开户，不能进入首页</strong>。若此时退出，下次用此邮箱密码登录会被直接接续到第 4 步（手机验证）。
+          ${t('设置完登录密码，<strong>仍未完成 App 注册和开户，不能进入首页</strong>。若此时退出，下次用此邮箱密码登录会被直接接续到第 4 步（手机验证）。',
+              'Al crear tu contraseña aún no has completado tu apertura de cuenta. Si sales ahora, al iniciar sesión continuarás con la verificación de celular.')}
         </div>
         <button class="u-btn sm" style="margin-top:9px;background:#FDE68A;color:#78350F;border:1px solid #F59E0B;" onclick="simulateExitAtBreakpoint('signup_phone','EMAIL_PASS_ONLY','已在第 3 步设完邮箱密码后模拟退出 App')">
-          🚪 模拟在此步退出 App（测试第 3 步断点）
+          ${t('🚪 模拟在此步退出 App（测试第 3 步断点）', '🚪 Simular salida en este paso')}
         </button>
       </div>
       <button class="u-btn primary" id="pwSubmitBtn" ${allOk?'':'disabled'} onclick="submitPassword()">
@@ -2071,30 +2085,34 @@ const SCREENS = {
   // -------- STEP 5: ID + SELFIE --------
   signup_id_selfie() {
     const u = S.user;
+    const idLabel = u.idType === 'INE' ? 'INE' : t('居留卡', 'Tarjeta de residencia');
     return `
       <h2 class="p-title">${bi('选择证件并完成拍照与活体自拍', '¿Qué tipo de identificación tienes?')}</h2>
       <p class="p-sub">${bi('请确保证件在有效期内，光线充足无反光。', 'Por favor revisa que esté vigente.')}</p>
       <div class="chip-row">
-        <button class="u-chip ${u.idType==='INE'?'active':''}" onclick="S.user.idType='INE';render()">INE 选举证（推荐）</button>
-        <button class="u-chip ${u.idType==='RES'?'active':''}" onclick="S.user.idType='RES';render()">合法居留卡（Residencia）</button>
+        <button class="u-chip ${u.idType==='INE'?'active':''}" onclick="S.user.idType='INE';render()">${t('INE 选举证（推荐）', 'INE / IFE')}</button>
+        <button class="u-chip ${u.idType==='RES'?'active':''}" onclick="S.user.idType='RES';render()">${t('合法居留卡（Residencia）', 'Tarjeta de residencia')}</button>
       </div>
       <div class="cam-box">
-        <span class="cam-shield">🛡️ 防截屏 / 防悬浮窗保护中</span>
+        <span class="cam-shield">🛡️ ${t('防截屏 / 防悬浮窗保护中', 'Captura protegida')}</span>
         <div class="cam-frame ${u.frontDone&&u.backDone&&u.selfieDone?'done':''}">
           <div style="font-size:32px;">${u.frontDone&&u.backDone&&u.selfieDone?'✅':'📷'}</div>
           <div style="font-size:13px;font-weight:700;">
-            ${!u.frontDone ? `请拍摄 ${u.idType==='INE'?'INE':'居留卡'} 正面` : !u.backDone ? '请拍摄证件背面' : !u.selfieDone ? '请完成人脸活体自拍' : '证件正反面与活体已采集通过'}
+            ${!u.frontDone ? t(`请拍摄 ${idLabel} 正面`, `Toma foto del frente de tu ${idLabel}`)
+              : !u.backDone ? t('请拍摄证件背面', 'Toma foto del dorso de tu identificación')
+              : !u.selfieDone ? t('请完成人脸活体自拍', 'Toma una selfie para validar tu rostro')
+              : t('证件正反面与活体已采集通过', '¡Fotos y selfie validadas!')}
           </div>
-          <div style="font-size:11px;opacity:0.8;">${u.manualCam ? '当前模式：手动拍摄兜底' : '当前模式：自动识别质检'}</div>
+          <div style="font-size:11px;opacity:0.8;">${u.manualCam ? t('当前模式：手动拍摄兜底', 'Modo: captura manual') : t('当前模式：自动识别质检', 'Modo: captura automática')}</div>
         </div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-          <button class="u-btn sm ${u.frontDone?'emerald':'primary'}" onclick="S.user.frontDone=true;addLog('已拍摄证件正面并通过端侧模糊/反光质检','ok');render()">${u.frontDone?'✓ 正面已拍':'1. 拍正面'}</button>
-          <button class="u-btn sm ${u.backDone?'emerald':'primary'}" onclick="S.user.backDone=true;addLog('已拍摄证件背面','ok');render()">${u.backDone?'✓ 背面已拍':'2. 拍背面'}</button>
-          <button class="u-btn sm ${u.selfieDone?'emerald':'coral'}" onclick="S.user.selfieDone=true;addLog('已完成活体自拍核验','ok');render()">${u.selfieDone?'✓ 活体完成':'3. 活体自拍'}</button>
+          <button class="u-btn sm ${u.frontDone?'emerald':'primary'}" onclick="S.user.frontDone=true;addLog('已拍摄证件正面并通过端侧模糊/反光质检','ok');render()">${u.frontDone?t('✓ 正面已拍','✓ Frente'):t('1. 拍正面','1. Frente')}</button>
+          <button class="u-btn sm ${u.backDone?'emerald':'primary'}" onclick="S.user.backDone=true;addLog('已拍摄证件背面','ok');render()">${u.backDone?t('✓ 背面已拍','✓ Dorso'):t('2. 拍背面','2. Dorso')}</button>
+          <button class="u-btn sm ${u.selfieDone?'emerald':'coral'}" onclick="S.user.selfieDone=true;addLog('已完成活体自拍核验','ok');render()">${u.selfieDone?t('✓ 活体完成','✓ Selfie'):t('3. 活体自拍','3. Selfie')}</button>
         </div>
-        <button class="u-btn ghost" style="color:#CBD5E1;margin-top:6px;" onclick="S.user.manualCam=!S.user.manualCam;render()">${u.manualCam?'切回自动识别拍摄':'识别困难？切换手动拍摄'}</button>
+        <button class="u-btn ghost" style="color:#CBD5E1;margin-top:6px;" onclick="S.user.manualCam=!S.user.manualCam;render()">${u.manualCam?t('切回自动识别拍摄','Usar captura automática'):t('识别困难？切换手动拍摄','Cambiar a captura manual')}</button>
       </div>
-      <div class="u-helper" style="text-align:center;margin-bottom:10px;">点左上角返回会弹出「已填信息不可修改」警示；拍照途中退出不保留半成品照片。</div>
+      <div class="u-helper" style="text-align:center;margin-bottom:10px;">${t('点左上角返回会弹出「已填信息不可修改」警示；拍照途中退出不保留半成品照片。', 'Si sales ahora no se guardarán fotos parciales.')}</div>
       <button class="u-btn primary" onclick="if(!S.user.frontDone||!S.user.backDone||!S.user.selfieDone){S.user.frontDone=S.user.backDone=S.user.selfieDone=true;}addLog('证件与活体采集完成，进入第 6 步 CURP 核验','ok');go('signup_curp')">${biInline('确认并进入 CURP 核验', 'Continuar')}</button>
     `;
   },
@@ -2106,26 +2124,26 @@ const SCREENS = {
       <h2 class="p-title">${bi('核验你的 CURP 与证件信息', '¿Cuáles son los datos de tu identificación?')}</h2>
       <p class="p-sub">${bi('已从证件自动回填，也可点下方快捷按钮演练 3 类硬拦截。', 'Verifica que coincida con tu identificación oficial.')}</p>
       <div class="chip-row" style="margin-bottom:10px;">
-        <button class="u-chip danger" onclick="showCurpBlock('age')">演练：未满 18 岁拦截</button>
-        <button class="u-chip danger" onclick="showCurpBlock('expired')">演练：证件过期拦截</button>
-        <button class="u-chip danger" onclick="showCurpBlock('dup')">演练：CURP 重复开户拦截</button>
+        <button class="u-chip danger" onclick="showCurpBlock('age')">${t('演练：未满 18 岁拦截', 'Probar: menor de edad')}</button>
+        <button class="u-chip danger" onclick="showCurpBlock('expired')">${t('演练：证件过期拦截', 'Probar: ID vencida')}</button>
+        <button class="u-chip danger" onclick="showCurpBlock('dup')">${t('演练：CURP 重复开户拦截', 'Probar: CURP duplicado')}</button>
       </div>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">居民人口号 CURP（18 位）</label>
+          <label class="u-label">${t('居民人口号 CURP（18 位）', 'CURP (18 caracteres)')}</label>
           <input class="u-input" value="${u.curp}" maxlength="18" oninput="S.user.curp=this.value.toUpperCase()" />
         </div>
         <div class="u-field">
-          <label class="u-label">${u.idType==='INE'?'INE 背面 OCR 编号（12~13 位）':'居留卡 NUE 编号（13 位）'}</label>
+          <label class="u-label">${u.idType==='INE'?t('INE 背面 OCR 编号（12~13 位）','Número OCR (12-13 dígitos)'):t('居留卡 NUE 编号（13 位）','NUE (13 dígitos)')}</label>
           <input class="u-input" value="${u.idOcr}" oninput="S.user.idOcr=this.value" />
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="u-field" style="margin-bottom:0;">
-            <label class="u-label">${u.idType==='INE'?'签发年份':'签发年份'}</label>
+            <label class="u-label">${t('签发年份','Año de emisión')}</label>
             <input class="u-input" value="${u.idIssueYear}" oninput="S.user.idIssueYear=this.value" />
           </div>
           <div class="u-field" style="margin-bottom:0;">
-            <label class="u-label">有效期至</label>
+            <label class="u-label">${t('有效期至','Año de vigencia')}</label>
             <input class="u-input" value="${u.idExpiryYear}" oninput="S.user.idExpiryYear=this.value" />
           </div>
         </div>
@@ -2147,11 +2165,11 @@ const SCREENS = {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div class="u-field">
-            <label class="u-label">第一姓氏</label>
+            <label class="u-label">${t('第一姓氏','Primer apellido')}</label>
             <input class="u-input" value="${u.lastName1}" oninput="S.user.lastName1=this.value" />
           </div>
           <div class="u-field">
-            <label class="u-label">第二姓氏</label>
+            <label class="u-label">${t('第二姓氏','Segundo apellido')}</label>
             <input class="u-input" value="${u.noSecondLast?'':u.lastName2}" ${u.noSecondLast?'disabled':''} oninput="S.user.lastName2=this.value" />
           </div>
         </div>
@@ -2162,17 +2180,17 @@ const SCREENS = {
         <div class="u-field">
           <label class="u-label">${bi('国籍 / 出生国', 'País de nacionalidad')}</label>
           <select class="u-select" onchange="S.user.nationality=this.value">
-            <option ${u.nationality.includes('墨西哥')?'selected':''}>墨西哥 (México)</option>
-            <option>其他合法居留国籍</option>
+            <option value="MX" ${u.nationality.includes('México')||u.nationality==='MX'?'selected':''}>México</option>
+            <option value="OTHER">${t('其他合法居留国籍','Otra nacionalidad')}</option>
           </select>
         </div>
         <div class="u-field" style="margin-bottom:0;">
           <label class="u-label">${bi('职业', '¿Cuál es tu ocupación?')}</label>
           <select class="u-select" onchange="S.user.occupation=this.value">
-            <option>受薪雇员 / Empleado</option>
-            <option>自由职业 / Independiente</option>
-            <option>个体商户 / Comerciante</option>
-            <option>学生 / Estudiante</option>
+            <option value="EMP">${t('受薪雇员 / Empleado','Empleado / Asalariado')}</option>
+            <option value="IND">${t('自由职业 / Independiente','Trabajador independiente')}</option>
+            <option value="COM">${t('个体商户 / Comerciante','Comerciante / Negocio propio')}</option>
+            <option value="STU">${t('学生 / Estudiante','Estudiante')}</option>
           </select>
         </div>
       </div>
@@ -2194,27 +2212,27 @@ const SCREENS = {
       <p class="p-sub">${bi('必须提供税务资料方可解锁账户存款收益与各类信贷产品。', 'Necesitas estos datos para acceder a cuenta con rendimiento y créditos.')}</p>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">完整税务登记号 RFC（13 位）</label>
+          <label class="u-label">${t('完整税务登记号 RFC（13 位）','RFC Completo (13 caracteres)')}</label>
           <input class="u-input" value="${u.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
         </div>
         <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px;">
           <div class="u-field">
-            <label class="u-label">税务邮编（5 位）</label>
+            <label class="u-label">${t('税务邮编（5 位）','Código Postal Fiscal')}</label>
             <input class="u-input" value="${u.taxZip}" maxlength="5" oninput="S.user.taxZip=this.value" />
           </div>
           <div class="u-field">
-            <label class="u-label">商业活动</label>
+            <label class="u-label">${t('商业活动','Actividad comercial')}</label>
             <select class="u-select" onchange="S.user.commercialActivity=this.value">
-              <option>企业员工 / Servicios</option>
-              <option>零售商贸 / Comercio</option>
-              <option>独立顾问 / Consultoría</option>
+              <option value="SERV">${t('企业员工 / Servicios','Servicios profesionales')}</option>
+              <option value="COM">${t('零售商贸 / Comercio','Comercio al por menor')}</option>
+              <option value="HON">${t('独立顾问 / Consultoría','Honorarios / Consultoría')}</option>
             </select>
           </div>
         </div>
       </div>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">证件居住地址（INE）</label>
+          <label class="u-label">${t('证件居住地址（INE）','Domicilio registrado ante el INE')}</label>
           <input class="u-input" value="${u.addressStreet}" oninput="S.user.addressStreet=this.value" />
           <div class="u-helper">${u.addressColony} · CP ${u.addressZip}</div>
         </div>
@@ -2222,9 +2240,9 @@ const SCREENS = {
           <input type="checkbox" ${u.deliverySameIne?'checked':''} onchange="S.user.deliverySameIne=this.checked;render()" />
           <span>${biInline('免费寄卡地址与 INE 居住地址一致', 'Es el domicilio registrado ante el INE')}</span>
         </label>
-        ${!u.deliverySameIne ? `<div class="u-field"><label class="u-label">自定义收卡地址</label><input class="u-input" value="${u.deliveryAddress}" oninput="S.user.deliveryAddress=this.value" /></div>`:''}
+        ${!u.deliverySameIne ? `<div class="u-field"><label class="u-label">${t('自定义收卡地址','¿A dónde enviamos tu tarjeta?')}</label><input class="u-input" value="${u.deliveryAddress}" oninput="S.user.deliveryAddress=this.value" /></div>`:''}
         <div style="font-size:11.5px;color:#065F46;background:#ECFDF5;padding:8px 10px;border-radius:9px;">
-          📍 提交时将校验当前设备定位以满足墨西哥金融监管要求（可用右侧开关模拟拒定位）。
+          📍 ${t('提交时将校验当前设备定位以满足墨西哥金融监管要求（可用右侧开关模拟拒定位）。','Al continuar, validaremos tu geolocalización por regulación.')}
         </div>
       </div>
       <button class="u-btn primary" onclick="submitTaxAndAddress()">${biInline('提交并触发实时预筛', 'Continuar')}</button>
@@ -2236,26 +2254,26 @@ const SCREENS = {
     const isTdc = S.cfg.embeddedOffer === 'TDC';
     return `
       <div style="text-align:center;margin:8px 0 12px;">
-        <span class="badge purple">开户内嵌直通车 · 路径 A</span>
+        <span class="badge purple">${t('开户内嵌直通车 · 路径 A','Preoferta en registro')}</span>
         <h2 class="p-title" style="margin-top:8px;">${isTdc ? bi('恭喜！你命中经典信用卡预授信', '¡Tu oferta está preaprobada!') : bi('专属邀约：担保信用卡预授信', 'Tarjeta Garantizada: el primer paso')}</h2>
         <p class="p-sub">${bi('已完成实时风控预筛，签署合同并通过身份复核后即可正式生效。', 'Para aprobarla, revisa y firma los contratos en el siguiente paso.')}</p>
       </div>
       <div class="vcard ${isTdc ? 'tdc' : 'tcg'}">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <strong style="font-size:17px;">Ualá</strong>
-          <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${isTdc?'TDC 经典卡':'TCG 担保卡'}</span>
+          <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${isTdc?t('TDC 经典卡','Tarjeta Clásica'):t('TCG 担保卡','Tarjeta Garantizada')}</span>
         </div>
-        <div style="margin:18px 0 10px;font-size:26px;font-weight:900;">${isTdc ? '$15,000 MXN' : '自选额度（例 $3,000）'}</div>
+        <div style="margin:18px 0 10px;font-size:26px;font-weight:900;">${isTdc ? '$15,000 MXN' : t('自选额度（例 $3,000）', 'Tú decides el límite (Ej. $3,000)')}</div>
         <div class="vcard-meta">
-          <span>免年费 · 支持免息分期 MSI</span>
-          <span>${isTdc ? '虚拟卡获批即用' : '保证金享年化收益'}</span>
+          <span>${t('免年费 · 支持免息分期 MSI', 'Sin anualidad · Meses sin intereses')}</span>
+          <span>${isTdc ? t('虚拟卡获批即用', 'Tarjeta virtual al instante') : t('保证金享年化收益', 'Tu garantía genera rendimiento')}</span>
         </div>
       </div>
       <div class="u-card purple-tint">
-        <div class="kv-row"><span class="kv-k">预估账单日 / 还款日</span><span class="kv-v">每月 10 日 / 30 日</span></div>
-        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
-        <div class="kv-row"><span class="kv-k">参考 CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
-        <div class="kv-row"><span class="kv-k">存款账户年化收益（示例）</span><span class="kv-v" style="color:#008057;">12.00%（GAT 12.68%）</span></div>
+        <div class="kv-row"><span class="kv-k">${t('预估账单日 / 还款日','Corte / Fecha límite de pago')}</span><span class="kv-v">${t('每月 10 日 / 30 日','El 10 / 30 de cada mes')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('固定年利率（示例）','Tasa de interés anual fija')}</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('参考 CAT 不含 IVA（示例）','CAT sin IVA')}</span><span class="kv-v">76.2%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('存款账户年化收益（示例）','Rendimiento anual cuenta')}</span><span class="kv-v" style="color:#008057;">12.00% (GAT 12.68%)</span></div>
       </div>
       <button class="u-btn primary" onclick="go('signup_contract')">${biInline('前往同屏合签合同', 'Continuar')}</button>
     `;
@@ -2269,9 +2287,9 @@ const SCREENS = {
       <h2 class="p-title">${bi('核对信息并签署开户合同', 'Revisa tus datos y firma tus contratos')}</h2>
       <p class="p-sub">${bi('以最终后台身份核验通过为准。', 'Sujeto a validación de identidad exitosa.')}</p>
       <div class="u-card">
-        <div style="font-size:13.5px;font-weight:800;color:#065F46;margin-bottom:6px;">① 生息存款账户（N2 基础户）</div>
-        <div class="kv-row"><span class="kv-k">月度入账上限</span><span class="kv-v">3,000 UDIS（约 $22,000）</span></div>
-        <div class="kv-row"><span class="kv-k">年化收益 / GAT（示例）</span><span class="kv-v">12.00% / 12.68%</span></div>
+        <div style="font-size:13.5px;font-weight:800;color:#065F46;margin-bottom:6px;">${t('① 生息存款账户（N2 基础户）','① Cuenta con rendimiento (Nivel 2)')}</div>
+        <div class="kv-row"><span class="kv-k">${t('月度入账上限','Límite mensual de depósitos')}</span><span class="kv-v">${t('3,000 UDIS（约 $22,000）','3,000 UDIS (~$22,000)')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('年化收益 / GAT（示例）','Rendimiento anual / GAT Nominal')}</span><span class="kv-v">12.00% / 12.68%</span></div>
         <label class="u-check" style="margin-top:10px;margin-bottom:0;">
           <input type="checkbox" ${S.contractDepositChecked?'checked':''} onchange="S.contractDepositChecked=this.checked" />
           <span>${biInline('我已阅读并同意《存款账户开户合同》（必签）', 'Leí y acepto el Contrato de Apertura de Cuenta de depósito.')}</span>
@@ -2280,17 +2298,17 @@ const SCREENS = {
       ${hasCardOffer ? `
       <div class="u-card purple-tint">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:13.5px;color:#5B21B6;">② ${isTdc?'经典信用卡（TDC）':'担保信用卡（TCG）'}</strong>
-          <span class="badge purple">同屏合签</span>
+          <strong style="font-size:13.5px;color:#5B21B6;">${isTdc?t('② 经典信用卡（TDC）','② Tarjeta de crédito Clásica'):t('② 担保信用卡（TCG）','② Tarjeta Garantizada')}</strong>
+          <span class="badge purple">${t('同屏合签','Contrato único')}</span>
         </div>
-        <div class="kv-row"><span class="kv-k">信用额度</span><span class="kv-v">${isTdc?'$15,000 MXN':'自选等额保证金'}</span></div>
-        <div class="kv-row"><span class="kv-k">年费 / 固定利率（示例）</span><span class="kv-v">无年费 / 58.00%</span></div>
-        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('信用额度','Línea de crédito')}</span><span class="kv-v">${isTdc?'$15,000 MXN':t('自选等额保证金','Según tu garantía')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('年费 / 固定利率（示例）','Anualidad / Tasa anual fija')}</span><span class="kv-v">${t('无年费 / 58.00%','Sin anualidad / 58.00%')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('CAT 不含 IVA（示例）','CAT sin IVA')}</span><span class="kv-v">76.2%</span></div>
         <label class="u-check" style="margin-top:10px;margin-bottom:0;">
           <input type="checkbox" ${S.contractCardChecked?'checked':''} onchange="S.contractCardChecked=this.checked" />
           <span>${biInline('我已阅读并同意《信用卡合同》', 'Leí y acepto el Contrato de Tarjeta de crédito.')}</span>
         </label>
-        <div class="u-helper" style="color:#6D28D9;">💡 试试取消勾选此项后点「继续签署」，体验防流失挽留确认窗！</div>
+        <div class="u-helper" style="color:#6D28D9;">💡 ${t('试试取消勾选此项后点「继续签署」，体验防流失挽留确认窗！','Desmarca esta casilla y presiona Continuar para probar el aviso de retención.')}</div>
       </div>` : ''}
       <button class="u-btn primary" onclick="submitSignupContract()">${biInline('继续签署并绑定设备', 'Continuar')}</button>
     `;
@@ -2305,16 +2323,16 @@ const SCREENS = {
         <p class="p-sub" id="pendingRotateMsg">${getPendingRotateHtml()}</p>
       </div>
       <div class="u-card blue-tint">
-        <div style="font-size:12.5px;font-weight:700;color:#1E3A8A;margin-bottom:6px;">阶段 10 状态说明：设备绑定与后台合规建户</div>
+        <div style="font-size:12.5px;font-weight:700;color:#1E3A8A;margin-bottom:6px;">${t('阶段 10 状态说明：设备绑定与后台合规建户','Vinculación de dispositivo y alta bancaria')}</div>
         <div class="timeline">
-          <div class="tl-item"><span class="tl-dot done">✓</span><span>合同签署完成，资料已锁死不可回退修改</span></div>
-          <div class="tl-item"><span class="tl-dot done">✓</span><span>手机设备安全绑定完成</span></div>
-          <div class="tl-item"><span class="tl-dot active">•</span><span>银行核心系统正在异步建户与合规复核</span></div>
+          <div class="tl-item"><span class="tl-dot done">✓</span><span>${t('合同签署完成，资料已锁死不可回退修改','Contratos aceptados y datos confirmados')}</span></div>
+          <div class="tl-item"><span class="tl-dot done">✓</span><span>${t('手机设备安全绑定完成','Dispositivo vinculado de forma segura')}</span></div>
+          <div class="tl-item"><span class="tl-dot active">•</span><span>${t('银行核心系统正在异步建户与合规复核','Validando identidad y creando tu cuenta')}</span></div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:9px;">
-        <button class="u-btn primary" onclick="addLog('后台建户审核通过！进入第 11 步设置交易安全密码','ok');go('signup_security_pin')">模拟：审核通过 → 去设安全密码（第 11 步）</button>
-        <button class="u-btn secondary" onclick="simulateExitAtBreakpoint('signup_pending_locked','PENDING_REVIEW','模拟转入后台审核排队态并退出')">演练：转入审核排队锁定态（重登仍留等待页）</button>
+        <button class="u-btn primary" onclick="addLog('后台建户审核通过！进入第 11 步设置交易安全密码','ok');go('signup_security_pin')">${t('模拟：审核通过 → 去设安全密码（第 11 步）','Simular aprobación → Crear clave')}</button>
+        <button class="u-btn secondary" onclick="simulateExitAtBreakpoint('signup_pending_locked','PENDING_REVIEW','模拟转入后台审核排队态并退出')">${t('演练：转入审核排队锁定态（重登仍留等待页）','Simular cola de revisión pendiente')}</button>
       </div>
     `;
   },
@@ -2327,12 +2345,12 @@ const SCREENS = {
         <p class="p-sub" id="pendingRotateMsg">${getPendingRotateHtml()}</p>
       </div>
       <div class="u-card red-tint">
-        <div style="font-size:12.5px;font-weight:700;color:#991B1B;margin-bottom:4px;">🔒 锁定态保护（禁止进首页、禁止回退改资料）</div>
+        <div style="font-size:12.5px;font-weight:700;color:#991B1B;margin-bottom:4px;">${t('🔒 锁定态保护（禁止进首页、禁止回退改资料）','🔒 Validación en curso')}</div>
         <div style="font-size:12px;color:#7F1D1D;line-height:1.45;">
-          即使客户杀进程或重新登录，系统仍会依据后台状态将其锁死在本等待页，直到审核给出通过或拒批邮件通知。
+          ${t('即使客户杀进程或重新登录，系统仍会依据后台状态将其锁死在本等待页，直到审核给出通过或拒批邮件通知。','Tu cuenta está siendo verificada. Te avisaremos por email en cuanto esté lista.')}
         </div>
       </div>
-      <button class="u-btn primary" onclick="addLog('模拟后台审核放行！进入第 11 步设安全密码','ok');go('signup_security_pin')">模拟审核通过 → 去设安全密码（第 11 步）</button>
+      <button class="u-btn primary" onclick="addLog('模拟后台审核放行！进入第 11 步设安全密码','ok');go('signup_security_pin')">${t('模拟审核通过 → 去设安全密码（第 11 步）','Simular validación exitosa → Crear clave')}</button>
     `;
   },
 
@@ -2340,17 +2358,17 @@ const SCREENS = {
   signup_security_pin() {
     return `
       <div style="text-align:center;margin:8px 0 12px;">
-        <span class="badge green">银行户已建好 · 最后一道门禁</span>
+        <span class="badge green">${t('银行户已建好 · 最后一道门禁','Último paso de seguridad')}</span>
         <h2 class="p-title" style="margin-top:8px;">${bi('设置 6 位应用安全密码', 'Crea tu clave de seguridad')}</h2>
         <p class="p-sub">${bi('用于转账、电子签约与敏感操作的身份保护。', 'Protege tus operaciones en la app.')}</p>
       </div>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">输入 6 位安全密码</label>
+          <label class="u-label">${t('输入 6 位安全密码','Ingresa tu clave de 6 dígitos')}</label>
           <input class="u-input" type="password" maxlength="6" value="${S.user.pin1}" oninput="S.user.pin1=this.value" />
         </div>
         <div class="u-field">
-          <label class="u-label">再次确认 6 位安全密码</label>
+          <label class="u-label">${t('再次确认 6 位安全密码','Confirma tu clave de 6 dígitos')}</label>
           <input class="u-input" type="password" maxlength="6" value="${S.user.pin2}" oninput="S.user.pin2=this.value" />
         </div>
         <label class="u-check" style="margin-bottom:0;">
@@ -2360,10 +2378,11 @@ const SCREENS = {
       </div>
       <div class="u-card amber-tint">
         <div style="font-size:12px;color:#78350F;line-height:1.45;margin-bottom:8px;">
-          若在设密完成前强退 App，下次登录时系统检测到「未设交易安全密码」，<strong>依然禁止进入首页</strong>！
+          ${t('若在设密完成前强退 App，下次登录时系统检测到「未设交易安全密码」，<strong>依然禁止进入首页</strong>！',
+              'Sin una clave de seguridad configurada no podrás acceder a Inicio al volver a iniciar sesión.')}
         </div>
         <button class="u-btn sm" style="background:#FDE68A;color:#78350F;border:1px solid #F59E0B;" onclick="simulateExitAtBreakpoint('signup_security_pin','PENDING_PIN','模拟未设安全码强退（第 11 步前门禁）')">
-          🚪 模拟未设密强退（测第 11 步门禁）
+          ${t('🚪 模拟未设密强退（测第 11 步门禁）', '🚪 Simular salida antes de crear clave')}
         </button>
       </div>
       <button class="u-btn primary" onclick="finishOnboardingPin()">${biInline('完成设置，正式进入首页', 'Empezar a usar Ualá')}</button>
@@ -2380,11 +2399,11 @@ const SCREENS = {
           <div>
             <div style="font-size:14.5px;font-weight:800;">Hola, ${S.user.firstName.split(' ')[0]}</div>
             <div style="display:flex;gap:5px;align-items:center;margin-top:2px;">
-              <span class="badge ${isN4?'green':'blue'}">${isN4?'N4 完整户（无上限）':'N2 基础户（3,000 UDIS）'}</span>
+              <span class="badge ${isN4?'green':'blue'}">${isN4?t('N4 完整户（无上限）','Nivel 4 (Sin límite)'):t('N2 基础户（3,000 UDIS）','Nivel 2 (3,000 UDIS)')}</span>
             </div>
           </div>
         </div>
-        <button class="u-btn sm ghost" style="color:#64748B;font-size:11.5px;" onclick="addLog('用户主动退出登录返回欢迎页','info');go('welcome',false)">退出</button>
+        <button class="u-btn sm ghost" style="color:#64748B;font-size:11.5px;" onclick="addLog('用户主动退出登录返回欢迎页','info');go('welcome',false)">${t('退出','Salir')}</button>
       </div>
 
       ${!S.rfcCompleted ? `
@@ -2393,7 +2412,7 @@ const SCREENS = {
           <div style="font-size:13px;font-weight:800;color:#92400E;">⚠️ ${biInline('提升权益！完善税务资料 (RFC)', '¡Aumenta tus beneficios!')}</div>
           <div style="font-size:11.5px;color:#78350F;margin-top:2px;">${biInline('填写税务资料以解锁「个人贷款」与高息收益。', 'Ingresa tus datos fiscales para acceder a créditos y rendimientos.')}</div>
         </div>
-        <span class="badge amber" style="flex-shrink:0;">去填写 ›</span>
+        <span class="badge amber" style="flex-shrink:0;">${t('去填写 ›','Comenzar ›')}</span>
       </div>` : ''}
 
       <div class="balance-card">
@@ -2402,48 +2421,48 @@ const SCREENS = {
           <button onclick="S.hideBalance=!S.hideBalance;render()" style="background:none;border:none;color:#fff;cursor:pointer;font-size:14px;">${S.hideBalance?'🙈':'👁'}</button>
         </div>
         <div class="bal-amount">${S.hideBalance ? '••••••' : fmtMoney(S.balance)}</div>
-        ${S.frozenGuarantee > 0 ? `<div style="font-size:11.5px;color:#A7F3D0;margin:-6px 0 10px;">🛡️ 另有 ${fmtMoney(S.frozenGuarantee)} 担保卡保证金冻结生息中</div>` : ''}
+        ${S.frozenGuarantee > 0 ? `<div style="font-size:11.5px;color:#A7F3D0;margin:-6px 0 10px;">🛡️ ${t(`另有 ${fmtMoney(S.frozenGuarantee)} 担保卡保证金冻结生息中`,`Garantía congelada con rendimiento: ${fmtMoney(S.frozenGuarantee)}`)}</div>` : ''}
         <div class="bal-actions">
           <button class="bal-btn" onclick="openCashInModal()">＋ ${biInline('充值 / CLABE', 'Depositar')}</button>
-          <button class="bal-btn" onclick="showToast('已打开 SPEI 跨行转账通道（演示）');addLog('查看 SPEI 转账入口','info')">⇄ ${biInline('转账 SPEI', 'Transferir')}</button>
+          <button class="bal-btn" onclick="showToast('已打开 SPEI 跨行转账通道（演示）','Transferencias SPEI disponibles');addLog('查看 SPEI 转账入口','info')">⇄ ${biInline('转账 SPEI', 'Transferir')}</button>
         </div>
         <div class="rate-pill" onclick="openPagareModal()" style="cursor:pointer;">
-          <span>✨ ${biInline('账户活期收益（示例年化 12%）', 'Ver rendimientos')}</span>
-          <strong>查看 ›</strong>
+          <span>✨ ${biInline('账户活期收益（示例年化 12%）', 'Ver rendimientos (12% anual)')}</span>
+          <strong>${t('查看 ›','Ver ›')}</strong>
         </div>
       </div>
 
       <div class="quick-grid">
         <button class="q-tile" onclick="openCardsEntry()">
           <div class="q-ico" style="background:#F3EEFF;">💳</div>
-          <span>${S.cc.owned?'我的信用卡':'申请信用卡'}</span>
+          <span>${S.cc.owned?t('我的信用卡','Mi tarjeta'):t('申请信用卡','Pedir tarjeta')}</span>
         </button>
         <button class="q-tile" onclick="enterLoansEntry()">
           <div class="q-ico" style="background:#E8F8F2;">💰</div>
-          <span>个人贷款</span>
+          <span>${t('个人贷款','Préstamos')}</span>
         </button>
         <button class="q-tile" onclick="go('tax_rfc')">
           <div class="q-ico" style="background:#FFFBEB;">🧾</div>
-          <span>${S.rfcCompleted?'税务已完善':'完善税务 RFC'}</span>
+          <span>${S.rfcCompleted?t('税务已完善','RFC validado'):t('完善税务 RFC','Datos fiscales')}</span>
         </button>
         <button class="q-tile" onclick="S.n4.step=0;go('n4_upgrade')">
           <div class="q-ico" style="background:#EEF3FF;">⬆️</div>
-          <span>${isN4?'已升 N4':'升级 N4'}</span>
+          <span>${isN4?t('已升 N4','Nivel 4'):t('升级 N4','Subir a N4')}</span>
         </button>
-        <button class="q-tile" onclick="S.balance+=5000;addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000 MXN');render()">
+        <button class="q-tile" onclick="S.balance+=5000;addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000 MXN','Depósito recibido: +$5,000 MXN');render()">
           <div class="q-ico" style="background:#ECFDF5;">🏦</div>
-          <span>模拟充值 +$5k</span>
+          <span>${t('模拟充值 +$5k','Depósito +$5k')}</span>
         </button>
         <button class="q-tile" onclick="openPagareModal()">
           <div class="q-ico" style="background:#FFF0F3;">📈</div>
-          <span>理财 Pagaré</span>
+          <span>${t('理财 Pagaré','Inversiones')}</span>
         </button>
       </div>
 
       <div style="font-size:14px;font-weight:800;margin:8px 0 8px;">${biInline('我的卡片', 'Mis tarjetas')}</div>
       <div class="vcard debit" style="padding:14px 16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>Ualá</strong><span style="font-size:11px;opacity:0.85;">借记卡 · Mastercard</span>
+          <strong>Ualá</strong><span style="font-size:11px;opacity:0.85;">${t('借记卡 · Mastercard','Tarjeta de débito · Mastercard')}</span>
         </div>
         <div style="font-size:14px;letter-spacing:2px;margin-top:12px;">•••• •••• •••• 3904</div>
       </div>
@@ -2451,23 +2470,23 @@ const SCREENS = {
       ${S.cc.owned ? `
       <div class="vcard ${S.cc.type==='TDC'?'tdc':'tcg'} ${S.cc.frozenCard?'frozen':''}" style="cursor:pointer;padding:14px 16px;" onclick="go('cc_dashboard')">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>Ualá ${S.cc.type==='TDC'?'经典信用卡':'担保信用卡'}</strong>
-          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">额度 ${fmtInt(S.cc.limit)}</span>
+          <strong>Ualá ${S.cc.type==='TDC'?t('经典信用卡','Tarjeta de crédito'):t('担保信用卡','Tarjeta Garantizada')}</strong>
+          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">${t('额度','Línea')} ${fmtInt(S.cc.limit)}</span>
         </div>
-        <div style="font-size:14px;letter-spacing:2px;margin-top:12px;">•••• •••• •••• ${S.cc.type==='TDC'?'8821':'4416'} · 点此管理/激活 ›</div>
+        <div style="font-size:14px;letter-spacing:2px;margin-top:12px;">•••• •••• •••• ${S.cc.type==='TDC'?'8821':'4416'} · ${t('点此管理/激活 ›','Gestionar tarjeta ›')}</div>
       </div>` : `
       <div class="u-card purple-tint" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="openCardsEntry()">
         <div>
-          <div style="font-size:13.5px;font-weight:800;color:#5B21B6;">申领免年费 Ualá 信用卡</div>
-          <div style="font-size:11.5px;color:#6D28D9;margin-top:2px;">支持经典卡 TDC 与保证金生息担保卡 TCG</div>
+          <div style="font-size:13.5px;font-weight:800;color:#5B21B6;">${t('申领免年费 Ualá 信用卡','Solicita tu Tarjeta de crédito sin anualidad')}</div>
+          <div style="font-size:11.5px;color:#6D28D9;margin-top:2px;">${t('支持经典卡 TDC 与保证金生息担保卡 TCG','Tarjeta Clásica o Garantizada con rendimiento')}</div>
         </div>
-        <span class="badge purple">去申请 ›</span>
+        <span class="badge purple">${t('去申请 ›','Pedir ›')}</span>
       </div>`}
 
       ${S.loan.activeLoans.length > 0 ? `
       <div class="u-card green-tint" style="cursor:pointer;" onclick="enterLoansEntry()">
-        <div style="font-size:13px;font-weight:800;color:#065F46;">在途个人贷款（${S.loan.activeLoans.length} 笔）</div>
-        <div style="font-size:12px;color:#047857;margin-top:3px;">最新：${fmtInt(S.loan.activeLoans[0].amount)} · ${S.loan.activeLoans[0].term} 期 · 每月 ${S.loan.activeLoans[0].payDay} 日自动扣款</div>
+        <div style="font-size:13px;font-weight:800;color:#065F46;">${t(`在途个人贷款（${S.loan.activeLoans.length} 笔）`,`Préstamos en curso (${S.loan.activeLoans.length})`)}</div>
+        <div style="font-size:12px;color:#047857;margin-top:3px;">${t(`最新：${fmtInt(S.loan.activeLoans[0].amount)} · ${S.loan.activeLoans[0].term} 期 · 每月 ${S.loan.activeLoans[0].payDay} 日自动扣款`, `Último: ${fmtInt(S.loan.activeLoans[0].amount)} · ${S.loan.activeLoans[0].term} cuotas · Débito el día ${S.loan.activeLoans[0].payDay}`)}</div>
       </div>` : ''}
     `;
   },
@@ -2479,20 +2498,20 @@ const SCREENS = {
       <p class="p-sub">${bi('解锁个人贷款申请与账户高息收益（每日 9%~12% 示例）。', 'Podrás acceder a créditos a tu medida y rendimientos diarios.')}</p>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">完整 RFC（13 位字母数字）</label>
+          <label class="u-label">${t('完整 RFC（13 位字母数字）','Ingresa tu RFC completo (13 caracteres)')}</label>
           <input class="u-input" value="${S.user.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
-          <div class="u-helper">确保与墨西哥税务局（SAT）登记一致。</div>
+          <div class="u-helper">${t('确保与墨西哥税务局（SAT）登记一致。','Asegúrate de que sea el que tienes registrado con el SAT.')}</div>
         </div>
         <div class="u-field">
-          <label class="u-label">税务邮编（5 位数字）</label>
+          <label class="u-label">${t('税务邮编（5 位数字）','Código postal fiscal (5 números)')}</label>
           <input class="u-input" value="${S.user.taxZip}" maxlength="5" oninput="S.user.taxZip=this.value" />
         </div>
         <div class="u-field" style="margin-bottom:0;">
-          <label class="u-label">商业活动</label>
+          <label class="u-label">${t('商业活动','¿Cuál es tu actividad comercial?')}</label>
           <select class="u-select" onchange="S.user.commercialActivity=this.value">
-            <option>企业员工 / Servicios profesionales</option>
-            <option>零售商贸 / Comercio</option>
-            <option>自由职业 / Honorarios</option>
+            <option value="SERV">${t('企业员工 / Servicios profesionales','Servicios profesionales')}</option>
+            <option value="COM">${t('零售商贸 / Comercio','Comercio al por menor')}</option>
+            <option value="HON">${t('自由职业 / Honorarios','Honorarios independientes')}</option>
           </select>
         </div>
       </div>
@@ -2504,58 +2523,59 @@ const SCREENS = {
   n4_upgrade() {
     const n = S.n4;
     const sumPct = n.beneficiaries.reduce((s, b) => s + Number(b.pct || 0), 0);
-    const stepLabels = ['权益介绍', '定位校验', '住址证明', '13位RFC', '受益人100%', 'PEP与AML', '活体与合同'];
+    const stepLabels = S.lang === 'es'
+      ? ['Inicio', 'Ubicación', 'Domicilio', 'RFC', 'Beneficiarios', 'PEP/AML', 'Firma']
+      : ['权益介绍', '定位校验', '住址证明', '13位RFC', '受益人100%', 'PEP与AML', '活体与合同'];
     const bar = `<div class="chip-row" style="margin-bottom:12px;">${stepLabels.map((l,i)=>`<span class="badge ${i===n.step?'blue':i<n.step?'green':''}" style="${i>n.step?'background:#F1F5F9;color:#94A3B8;':''}">${i+1}.${l}</span>`).join('')}</div>`;
     let body = '';
     if (n.step === 0) {
       body = `
         <div class="u-card blue-tint">
-          <h3 class="p-title" style="font-size:18px;">升级至 N4 完整银行账户</h3>
-          <p class="p-sub" style="margin-bottom:8px;">当前 N2 基础户月入账上限为 3,000 UDIS。升级后：</p>
+          <h3 class="p-title" style="font-size:18px;">${t('升级至 N4 完整银行账户','Mejora tu cuenta a Nivel 4')}</h3>
+          <p class="p-sub" style="margin-bottom:8px;">${t('当前 N2 基础户月入账上限为 3,000 UDIS。升级后：','Tu cuenta Nivel 2 tiene un límite de 3,000 UDIS al mes. Al subir a N4:')}</p>
           <div style="font-size:13px;line-height:1.7;color:#1E3A8A;">
-            ✓ 解除月度入账金额上限<br/>
-            ✓ <strong>解锁更高信用卡与个人贷款授信额度</strong><br/>
-            ✓ 符合墨西哥完整银行反洗钱与账户合规要求
+            ${t('✓ 解除月度入账金额上限<br/>✓ <strong>解锁更高信用卡与个人贷款授信额度</strong><br/>✓ 符合墨西哥完整银行反洗钱与账户合规要求',
+                '✓ Sin límite mensual de depósitos<br/>✓ <strong>Acceder a mayores líneas de crédito</strong><br/>✓ Cumplimiento bancario integral ante CNBV')}
           </div>
         </div>
-        <button class="u-btn primary" onclick="S.n4.step=1;render()">开始升级 N4</button>`;
+        <button class="u-btn primary" onclick="S.n4.step=1;render()">${t('开始升级 N4','Comenzar actualización')}</button>`;
     } else if (n.step === 1) {
       body = `
         <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
-          <h3 class="p-title" style="font-size:16px;">📍 地理定位合规校验</h3>
-          <p style="font-size:12.5px;color:#334155;">${S.cfg.gpsAllowed?'当前已开启定位，满足墨西哥银行 N4 升级要求。':'❌ 定位权限被拒绝！请在右侧开关切换「允许定位」后重试。'}</p>
+          <h3 class="p-title" style="font-size:16px;">📍 ${t('地理定位合规校验','Validación de geolocalización')}</h3>
+          <p style="font-size:12.5px;color:#334155;">${S.cfg.gpsAllowed?t('当前已开启定位，满足墨西哥银行 N4 升级要求。','Ubicación validada correctamente.'):t('❌ 定位权限被拒绝！请在右侧开关切换「允许定位」后重试。','❌ Permiso de ubicación denegado. Actívalo para continuar.')}</p>
         </div>
-        <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('请先允许定位权限');addLog('⛔ N4 升级定位硬拦截','block');return;}S.n4.step=2;render()">确认定位并继续</button>`;
+        <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('请先允许定位权限','Activa tu ubicación para continuar');addLog('⛔ N4 升级定位硬拦截','block');return;}S.n4.step=2;render()">${t('确认定位并继续','Continuar')}</button>`;
     } else if (n.step === 2) {
       body = `
         <div class="u-card">
-          <h3 class="p-title" style="font-size:16px;">法定住址确认 / 账单拍照识别</h3>
+          <h3 class="p-title" style="font-size:16px;">${t('法定住址确认 / 账单拍照识别','Comprobante de domicilio')}</h3>
           <div class="chip-row">
-            <button class="u-chip ${n.addressSource==='INE'?'active':''}" onclick="S.n4.addressSource='INE';render()">沿用 INE 地址</button>
-            <button class="u-chip ${n.addressSource==='BILL'?'active':''}" onclick="S.n4.addressSource='BILL';render()">上传水电网账单</button>
+            <button class="u-chip ${n.addressSource==='INE'?'active':''}" onclick="S.n4.addressSource='INE';render()">${t('沿用 INE 地址','Usar domicilio del INE')}</button>
+            <button class="u-chip ${n.addressSource==='BILL'?'active':''}" onclick="S.n4.addressSource='BILL';render()">${t('上传水电网账单','Subir comprobante de servicio')}</button>
           </div>
-          ${n.addressSource==='BILL' ? `<div class="u-field"><label class="u-label">支持识别的账单机构</label><select class="u-select" onchange="S.n4.billProvider=this.value"><option>CFE（联邦电力）</option><option>Telmex</option><option>Izzi / Totalplay / Megacable</option><option>Naturgy / Sacmex / Oapas</option></select></div>`:''}
+          ${n.addressSource==='BILL' ? `<div class="u-field"><label class="u-label">${t('支持识别的账单机构','Emisor del comprobante')}</label><select class="u-select" onchange="S.n4.billProvider=this.value"><option>CFE</option><option>Telmex</option><option>Izzi / Totalplay / Megacable</option><option>Naturgy / Sacmex / Oapas</option></select></div>`:''}
           <div class="u-helper">${S.user.addressStreet}, ${S.user.addressColony}</div>
         </div>
-        <button class="u-btn primary" onclick="S.n4.step=3;render()">确认住址</button>`;
+        <button class="u-btn primary" onclick="S.n4.step=3;render()">${t('确认住址','Confirmar domicilio')}</button>`;
     } else if (n.step === 3) {
       body = `
         <div class="u-card">
           <div class="u-field" style="margin-bottom:0;">
-            <label class="u-label">完整 13 位 RFC（含同音识别码 Homoclave）</label>
+            <label class="u-label">${t('完整 13 位 RFC（含同音识别码 Homoclave）','RFC completo con Homoclave (13 dígitos)')}</label>
             <input class="u-input" value="${S.user.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
           </div>
         </div>
-        <button class="u-btn primary" onclick="if(S.user.rfc.length!==13){showToast('RFC 须为 13 位');return;}S.n4.step=4;render()">确认 RFC</button>`;
+        <button class="u-btn primary" onclick="if(S.user.rfc.length!==13){showToast('RFC 须为 13 位','El RFC debe tener 13 caracteres');return;}S.n4.step=4;render()">${t('确认 RFC','Confirmar RFC')}</button>`;
     } else if (n.step === 4) {
       body = `
         <div class="u-card">
-          <h3 class="p-title" style="font-size:16px;">指定账户受益人（1~3 位，合计必须为 100%）</h3>
+          <h3 class="p-title" style="font-size:16px;">${t('指定账户受益人（1~3 位，合计必须为 100%）','Designa tus beneficiarios (máx. 3, suma = 100%)')}</h3>
           ${n.beneficiaries.map((b, i) => `
             <div class="ben-row">
               <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-                <span>受益人 ${i+1}（${b.rel}）</span>
-                ${n.beneficiaries.length>1 ? `<button class="inline-link" style="color:#CA2B2B;font-size:11px;" onclick="S.n4.beneficiaries.splice(${i},1);render()">移除</button>`:''}
+                <span>${t(`受益人 ${i+1}（${b.rel}）`,`Beneficiario ${i+1}`)}</span>
+                ${n.beneficiaries.length>1 ? `<button class="inline-link" style="color:#CA2B2B;font-size:11px;" onclick="S.n4.beneficiaries.splice(${i},1);render()">${t('移除','Eliminar')}</button>`:''}
               </div>
               <div class="ben-grid">
                 <input class="u-input" style="padding:7px 9px;font-size:12.5px;" value="${b.name}" oninput="S.n4.beneficiaries[${i}].name=this.value" />
@@ -2563,47 +2583,46 @@ const SCREENS = {
               </div>
             </div>
           `).join('')}
-          ${n.beneficiaries.length < 3 ? `<button class="u-btn sm soft" onclick="S.n4.beneficiaries.push({name:'Luis Méndez',rel:'父母 / Padre',pct:0});render()">＋ 添加受益人（最多 3 位）</button>`:''}
+          ${n.beneficiaries.length < 3 ? `<button class="u-btn sm soft" onclick="S.n4.beneficiaries.push({name:'Luis Méndez',rel:'Padre/Madre',pct:0});render()">${t('＋ 添加受益人（最多 3 位）','＋ Agregar beneficiario')}</button>`:''}
           <div id="benSumBox" style="margin-top:10px;font-size:13px;font-weight:800;color:${sumPct===100?'#008057':'#CA2B2B'};">
-            当前占比合计：${sumPct}% ${sumPct===100?'✅ 校验通过':'❌ 必须恰好等于 100%'}
+            ${t(`当前占比合计：${sumPct}% ${sumPct===100?'✅ 校验通过':'❌ 必须恰好等于 100%'}`, `Suma total: ${sumPct}% ${sumPct===100?'✅ Válido':'❌ Debe sumar 100%'}`)}
           </div>
         </div>
-        <button class="u-btn primary" onclick="submitN4Beneficiaries()">保存受益人并继续</button>`;
+        <button class="u-btn primary" onclick="submitN4Beneficiaries()">${t('保存受益人并继续','Guardar y continuar')}</button>`;
     } else if (n.step === 5) {
       body = `
         <div class="u-card">
-          <h3 class="p-title" style="font-size:16px;">政治公众人物（PEP）与反洗钱声明</h3>
+          <h3 class="p-title" style="font-size:16px;">${t('政治公众人物（PEP）与反洗钱声明','Declaración PEP y origen de recursos')}</h3>
           <div class="u-field">
-            <label class="u-label">过去 12 个月本人或直系亲属是否担任公职（PEP）？</label>
+            <label class="u-label">${t('过去 12 个月本人或直系亲属是否担任公职（PEP）？','¿Eres Persona Políticamente Expuesta (últimos 12 meses)?')}</label>
             <select class="u-select" onchange="S.n4.pepSelf=this.value">
-              <option value="no" ${n.pepSelf==='no'?'selected':''}>否，不属于 PEP</option>
-              <option value="yes" ${n.pepSelf==='yes'?'selected':''}>是（触发增强合规审核）</option>
+              <option value="no" ${n.pepSelf==='no'?'selected':''}>${t('否，不属于 PEP','No')}</option>
+              <option value="yes" ${n.pepSelf==='yes'?'selected':''}>${t('是（触发增强合规审核）','Sí')}</option>
             </select>
           </div>
           <div class="u-field">
-            <label class="u-label">资金来源</label>
-            <select class="u-select" onchange="S.n4.sourceFunds=this.value"><option>工资薪金 / Salario</option><option>商业经营收入</option><option>家庭支持 / 汇款</option></select>
+            <label class="u-label">${t('资金来源','Origen de los recursos')}</label>
+            <select class="u-select" onchange="S.n4.sourceFunds=this.value"><option value="SAL">${t('工资薪金 / Salario','Salario / Nómina')}</option><option value="NEG">${t('商业经营收入','Actividad empresarial')}</option><option value="FAM">${t('家庭支持 / 汇款','Apoyo familiar')}</option></select>
           </div>
           <div class="u-field">
-            <label class="u-label">月收入区间</label>
+            <label class="u-label">${t('月收入区间','Ingresos mensuales aproximados')}</label>
             <select class="u-select" onchange="S.n4.monthlyIncome=this.value"><option>$25,000 - $40,000 MXN</option><option>$10,000 - $25,000 MXN</option><option>$40,000+ MXN</option></select>
           </div>
         </div>
-        <button class="u-btn primary" onclick="S.n4.step=6;render()">继续活体复核与签约</button>`;
+        <button class="u-btn primary" onclick="S.n4.step=6;render()">${t('继续活体复核与签约','Continuar')}</button>`;
     } else {
       body = `
         <div class="u-card green-tint">
-          <h3 class="p-title" style="font-size:16px;">二次证件/活体复核 & 升级合同签署</h3>
+          <h3 class="p-title" style="font-size:16px;">${t('二次证件/活体复核 & 升级合同签署','Validación biométrica y contrato N4')}</h3>
           <div style="font-size:12.5px;color:#065F46;line-height:1.5;margin-bottom:10px;">
-            ✓ 已完成 INE 正反面及人脸活体二次核验<br/>
-            ✓ 已生成 Ualá 银行 N4 账户升级电子合同
+            ${t('✓ 已完成 INE 正反面及人脸活体二次核验<br/>✓ 已生成 Ualá 银行 N4 账户升级电子合同','✓ INE y selfie verificadas nuevamente<br/>✓ Contrato de Cuenta Nivel 4 listo para firma')}
           </div>
           <label class="u-check" style="margin-bottom:0;">
             <input type="checkbox" ${n.contractChecked?'checked':''} onchange="S.n4.contractChecked=this.checked" />
-            <span>我已阅读并同意《N4 完整银行账户升级合同》与安全令牌签署</span>
+            <span>${t('我已阅读并同意《N4 完整银行账户升级合同》与安全令牌签署','Leí y acepto el Contrato de Apertura Nivel 4.')}</span>
           </label>
         </div>
-        <button class="u-btn emerald" onclick="finishN4Upgrade()">签署并完成 N4 升级</button>`;
+        <button class="u-btn emerald" onclick="finishN4Upgrade()">${t('签署并完成 N4 升级','Firmar y actualizar a Nivel 4')}</button>`;
     }
     return bar + body;
   },
@@ -2611,7 +2630,7 @@ const SCREENS = {
   // -------- CREDIT CARD PATH B --------
   cc_sic() {
     return `
-      <span class="badge purple">存量申卡路径 B · 第 B1 步</span>
+      <span class="badge purple">${t('存量申卡路径 B · 第 B1 步', 'Solicitud de tarjeta · Paso B1')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('授权查询信用记录，测算你的额度', 'Para conocer tu línea de crédito, autoriza la consulta a tu historial crediticio')}</h2>
       <p class="p-sub">${bi('我们将根据征信结果为匹配最适合你的信用卡方案。', 'Lo necesitamos para ofrecerte la opción que más te convenga.')}</p>
       <div class="u-card purple-tint">
@@ -2620,20 +2639,20 @@ const SCREENS = {
           <span>${biInline('我已阅读并同意授权查询墨西哥征信机构（SIC）。', 'He leído y acepto la consulta a las Sociedades de Información Crediticia.')}</span>
         </label>
       </div>
-      <button class="u-btn primary" onclick="if(!S.cc.sicChecked){showToast('请先勾选征信查询授权');return;}addLog('信用卡 B1：已授权查询 SIC 征信','info');go('cc_otp')">${biInline('同意并继续', 'Aceptar y continuar')}</button>
+      <button class="u-btn primary" onclick="if(!S.cc.sicChecked){showToast('请先勾选征信查询授权','Primero acepta la consulta a Buró de Crédito (SIC)');return;}addLog('信用卡 B1：已授权查询 SIC 征信','info');go('cc_otp')">${biInline('同意并继续', 'Aceptar y continuar')}</button>
     `;
   },
 
   cc_otp() {
     return `
-      <span class="badge purple">存量申卡路径 B · 第 B2 步</span>
+      <span class="badge purple">${t('存量申卡路径 B · 第 B2 步', 'Solicitud de tarjeta · Paso B2')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi(`输入发往 ${S.user.phone.slice(-4)} 尾号手机的验证码`, `Ingresa el código que te enviamos al ****${S.user.phone.slice(-4)}`)}</h2>
       <p class="p-sub">${bi('用于确认本人身份并测算信用卡额度。', 'Nos ayuda a confirmar tu identidad y calcular la oferta de tu línea.')}</p>
       <div class="u-card">
         <div class="u-field" style="margin-bottom:0;">
-          <label class="u-label">6 位短信验证码</label>
+          <label class="u-label">${t('6 位短信验证码', 'Código SMS de 6 dígitos')}</label>
           <input class="u-input" maxlength="6" value="${S.cc.otp}" oninput="S.cc.otp=this.value" />
-          <div class="u-helper">如无法接收短信，可联系 hola@uala.mx。</div>
+          <div class="u-helper">${t('如无法接收短信，可联系 hola@uala.mx。', 'Si no recibes el código, escríbenos a hola@uala.mx.')}</div>
         </div>
       </div>
       <button class="u-btn primary" onclick="runCcPrefilter()">${biInline('确认并开始实时预筛', 'Continuar')}</button>
@@ -2652,18 +2671,16 @@ const SCREENS = {
 
   tdc_offer() {
     return `
-      <span class="badge blue">经典信用卡 TDC · 第 B4 步</span>
+      <span class="badge blue">${t('经典信用卡 TDC · 第 B4 步', 'Tarjeta de Crédito Clásica · Paso B4')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('你可以申领经典信用卡，额度：', 'Puedes pedir una tarjeta con línea de crédito de:')}</h2>
       <div class="vcard tdc">
-        <div style="display:flex;justify-content:space-between;"><strong>Ualá 经典卡</strong><span>Mastercard</span></div>
+        <div style="display:flex;justify-content:space-between;"><strong>${t('Ualá 经典卡', 'Tarjeta Clásica Ualá')}</strong><span>Mastercard</span></div>
         <div style="font-size:30px;font-weight:900;margin:18px 0 10px;">$15,000 MXN</div>
-        <div class="vcard-meta"><span>终身免年费</span><span>支持免息分期 MSI</span></div>
+        <div class="vcard-meta"><span>${t('终身免年费', 'Sin anualidad de por vida')}</span><span>${t('支持免息分期 MSI', 'Meses sin intereses (MSI)')}</span></div>
       </div>
       <div class="u-card blue-tint">
         <div style="font-size:13px;line-height:1.7;color:#1E3A8A;">
-          ✓ 免年费、无隐形条款<br/>
-          ✓ 合作商超与数码门店支持免息分期（MSI）<br/>
-          ✓ 获批后虚拟卡立即可线上消费
+          ${t('✓ 免年费、无隐形条款<br/>✓ 合作商超与数码门店支持免息分期（MSI）<br/>✓ 获批后虚拟卡立即可线上消费', '✓ Sin anualidad ni comisiones ocultas<br/>✓ Compra a Meses sin Intereses (MSI) en comercios participantes<br/>✓ Estrena tu tarjeta virtual al instante tras la aprobación')}
         </div>
       </div>
       <button class="u-btn primary" onclick="go('tdc_address')">${biInline('立即继续申领', 'Continuar')}</button>
@@ -2672,11 +2689,11 @@ const SCREENS = {
 
   tdc_address() {
     return `
-      <span class="badge blue">经典信用卡 TDC · 第 B5 步</span>
+      <span class="badge blue">${t('经典信用卡 TDC · 第 B5 步', 'Tarjeta Clásica · Paso B5')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('确认实体卡寄送地址', 'Confirma tu dirección de envío')}</h2>
       <div class="u-card">
         <div class="u-field" style="margin-bottom:0;">
-          <label class="u-label">收件地址（免运费）</label>
+          <label class="u-label">${t('收件地址（免运费）', 'Domicilio de entrega (envío sin costo)')}</label>
           <input class="u-input" value="${S.cc.shipAddress}" oninput="S.cc.shipAddress=this.value" />
         </div>
       </div>
@@ -2686,35 +2703,35 @@ const SCREENS = {
 
   tdc_location() {
     return `
-      <span class="badge amber">经典信用卡 TDC · 第 B6 步</span>
+      <span class="badge amber">${t('经典信用卡 TDC · 第 B6 步', 'Tarjeta Clásica · Paso B6')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('监管要求：请验证当前位置', 'Para continuar, activa tu ubicación')}</h2>
       <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
         <div style="font-size:13px;font-weight:700;margin-bottom:6px;">
-          ${S.cfg.gpsAllowed?'✅ 已成功获取精准地理位置':'❌ 定位权限被拒绝（硬阻断）'}
+          ${S.cfg.gpsAllowed ? t('✅ 已成功获取精准地理位置', '✅ Ubicación exacta verificada') : t('❌ 定位权限被拒绝（硬阻断）', '❌ Permiso de ubicación denegado (Bloqueo)')}
         </div>
         <div style="font-size:12.5px;line-height:1.45;">
           ${S.cfg.gpsAllowed
-            ?'因墨西哥金融监管要求，申卡签约前已完成位置核验。'
-            :'请按两步操作：① 去手机系统设置开启定位权限；② 返回点击「重试」。（可在右侧面板切换允许定位）'}
+            ? t('因墨西哥金融监管要求，申卡签约前已完成位置核验。', 'Validamos tu ubicación conforme a las disposiciones de regulación financiera en México.')
+            : t('请按两步操作：① 去手机系统设置开启定位权限；② 返回点击「重试」。（可在右侧面板切换允许定位）', 'Sigue estos 2 pasos: ① Activa los permisos de ubicación en los ajustes de tu teléfono; ② Regresa y toca "Reintentar".')}
         </div>
       </div>
-      <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位权限，无法继续签约');addLog('⛔ 经典卡 B6：定位权限未开，硬阻断','block');return;}go('tdc_contract')">${S.cfg.gpsAllowed?biInline('前往合同签署','Continuar'):biInline('重试定位','Reintentar')}</button>
+      <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位权限，无法继续签约','Permiso de ubicación requerido para continuar');addLog('⛔ 经典卡 B6：定位权限未开，硬阻断','block');return;}go('tdc_contract')">${S.cfg.gpsAllowed?biInline('前往合同签署','Continuar'):biInline('重试定位','Reintentar')}</button>
     `;
   },
 
   tdc_contract() {
     return `
-      <span class="badge blue">经典信用卡 TDC · 第 B7 步</span>
+      <span class="badge blue">${t('经典信用卡 TDC · 第 B7 步', 'Tarjeta Clásica · Paso B7')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('核对卡片详情并签署合同', 'Revisa los detalles de tu tarjeta y acepta el contrato')}</h2>
       <div class="u-card">
-        <div class="kv-row"><span class="kv-k">核定信用额度</span><span class="kv-v">$15,000.00 MXN</span></div>
-        <div class="kv-row"><span class="kv-k">年费</span><span class="kv-v" style="color:#008057;">无年费 (Sin anualidad)</span></div>
-        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
-        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
-        <div class="kv-row"><span class="kv-k">每月账单日</span><span class="kv-v">每月 10 日*</span></div>
-        <div class="kv-row"><span class="kv-k">最后还款日</span><span class="kv-v">每月 30 日*</span></div>
-        <div class="kv-row"><span class="kv-k">寄卡地址</span><span class="kv-v" style="max-width:190px;">${S.cc.shipAddress}</span></div>
-        <div class="u-helper">* 如遇周日或法定节假日顺延至最近工作日。</div>
+        <div class="kv-row"><span class="kv-k">${t('核定信用额度', 'Línea de crédito autorizada')}</span><span class="kv-v">$15,000.00 MXN</span></div>
+        <div class="kv-row"><span class="kv-k">${t('年费', 'Anualidad')}</span><span class="kv-v" style="color:#008057;">${t('无年费 (Sin anualidad)', 'Sin anualidad')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('固定年利率（示例）', 'Tasa de interés anual fija (ejemplo)')}</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('CAT 不含 IVA（示例）', 'CAT promedio sin IVA (ejemplo)')}</span><span class="kv-v">76.2%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('每月账单日', 'Fecha de corte')}</span><span class="kv-v">${t('每月 10 日*', 'Día 10 de cada mes*')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('最后还款日', 'Fecha límite de pago')}</span><span class="kv-v">${t('每月 30 日*', 'Día 30 de cada mes*')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('寄卡地址', 'Dirección de envío')}</span><span class="kv-v" style="max-width:190px;">${S.cc.shipAddress}</span></div>
+        <div class="u-helper">${t('* 如遇周日或法定节假日顺延至最近工作日。', '* Si cae en domingo o día inhábil bancario, se recorre al siguiente día hábil.')}</div>
       </div>
       <div class="u-card blue-tint">
         <label class="u-check" style="margin-bottom:0;">
@@ -2729,19 +2746,17 @@ const SCREENS = {
   // -------- GUARANTEED CARD TCG BRANCH --------
   tcg_onboarding() {
     return `
-      <span class="badge coral">降级承接 · 担保信用卡 TCG · 第 G1 步</span>
+      <span class="badge coral">${t('降级承接 · 担保信用卡 TCG · 第 G1 步', 'Tarjeta Garantizada · Paso G1')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('为你提供担保信用卡邀约', 'Te ofrecemos nuestra Tarjeta de crédito Garantizada')}</h2>
       <p class="p-sub">${bi('经典卡暂未命中时无缝承接，帮助你低门槛建立信用记录。', 'Ideal para mejorar tu historial crediticio y acceder a mejores oportunidades.')}</p>
       <div class="vcard tcg">
-        <div style="display:flex;justify-content:space-between;"><strong>Ualá 担保卡</strong><span>冻结等额保证金</span></div>
-        <div style="font-size:21px;font-weight:900;margin:16px 0 10px;">$500 ~ $10,000 MXN 自选额度</div>
-        <div class="vcard-meta"><span>免发卡费/年费</span><span>满 6 个月有机会退还保证金</span></div>
+        <div style="display:flex;justify-content:space-between;"><strong>${t('Ualá 担保卡', 'Tarjeta Garantizada')}</strong><span>${t('冻结等额保证金', 'Con depósito en garantía')}</span></div>
+        <div style="font-size:21px;font-weight:900;margin:16px 0 10px;">${t('$500 ~ $10,000 MXN 自选额度', 'Línea de $500 a $10,000 MXN')}</div>
+        <div class="vcard-meta"><span>${t('免发卡费/年费', 'Sin anualidad')}</span><span>${t('满 6 个月有机会退还保证金', 'Posibilidad de liberar garantía a los 6 meses')}</span></div>
       </div>
       <div class="u-card amber-tint">
         <div style="font-size:12.5px;line-height:1.65;color:#78350F;">
-          1. 自定信用额度，账户内<strong>等额冻结作为保证金</strong>；<br/>
-          2. <strong>按时还款满 6 个月，有机会退还保证金并保留用卡</strong>；<br/>
-          3. 保证金冻结期间<strong>照常享受年化收益</strong>，且卡片享免息分期 MSI。
+          ${t('1. 自定信用额度，账户内<strong>等额冻结作为保证金</strong>；<br/>2. <strong>按时还款满 6 个月，有机会退还保证金并保留用卡</strong>；<br/>3. 保证金冻结期间<strong>照常享受年化收益</strong>，且卡片享免息分期 MSI。', '1. Tú eliges tu línea de crédito y <strong>congelas el mismo monto en garantía</strong>;<br/>2. <strong>Al pagar a tiempo durante 6 meses</strong>, podrías recuperar tu garantía y conservar tu tarjeta;<br/>3. Tu dinero en garantía <strong>sigue generando rendimientos</strong> y tienes MSI.')}
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -2756,16 +2771,15 @@ const SCREENS = {
       <div style="text-align:center;padding:18px 8px;">
         <div style="font-size:48px;margin-bottom:8px;">🪙</div>
         <h2 class="p-title">${bi('请先充值以达到最低保证金', 'Agrega dinero para pedir tu tarjeta')}</h2>
-        <p class="p-sub">${bi('申请担保卡至少需要留存 $500.00 MXN 作为保证金。当前余额：' + fmtMoney(S.balance), 'Para obtener una tarjeta debes dejar una garantía de al menos $500 pesos.')}</p>
+        <p class="p-sub">${bi('申请担保卡至少需要留存 $500.00 MXN 作为保证金。当前余额：' + fmtMoney(S.balance), 'Para obtener una tarjeta debes dejar una garantía de al menos $500 pesos. Saldo actual: ' + fmtMoney(S.balance))}</p>
       </div>
       <div class="u-card blue-tint">
         <div style="font-size:12.5px;line-height:1.6;color:#1E3A8A;">
-          • 通过 CLABE 银行转账或现金存入 Ualá 账户；<br/>
-          • 完成后在首页「我的卡片」再次选择申领担保卡即可续办。
+          ${t('• 通过 CLABE 银行转账或现金存入 Ualá 账户；<br/>• 完成后在首页「我的卡片」再次选择申领担保卡即可续办。', '• Transfiere por SPEI (CLABE) o deposita en efectivo en tu cuenta Ualá;<br/>• Al terminar, regresa a "Mis tarjetas" para retomar tu solicitud.')}
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button class="u-btn primary" onclick="S.balance+=5000;addLog('模拟充值 +$5,000.00 MXN，已满足最低保证金门槛','ok');showToast('已模拟到账 +$5,000');go('tcg_limit')">模拟充值 +$5,000 并继续</button>
+        <button class="u-btn primary" onclick="S.balance+=5000;addLog('模拟充值 +$5,000.00 MXN，已满足最低保证金门槛','ok');showToast('已模拟到账 +$5,000','Depósito simulado de +$5,000 acreditado');go('tcg_limit')">${t('模拟充值 +$5,000 并继续', 'Simular depósito +$5,000 y continuar')}</button>
         <button class="u-btn secondary" onclick="go('home',false)">${biInline('稍后再说，回首页', 'Más tarde')}</button>
       </div>
     `;
@@ -2773,22 +2787,22 @@ const SCREENS = {
 
   tcg_limit() {
     return `
-      <span class="badge coral">担保信用卡 TCG · 第 G2 步</span>
+      <span class="badge coral">${t('担保信用卡 TCG · 第 G2 步', 'Tarjeta Garantizada · Paso G2')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('自定你的信用额度', 'Define tu línea de crédito')}</h2>
       <p class="p-sub">${bi('即你须冻结作为保证金的金额；确定后不可修改。', 'Una vez establecida no podrás modificarla.')}</p>
       <div class="u-card">
         <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
-          <span>当前 Ualá 可用余额：</span>
+          <span>${t('当前 Ualá 可用余额：', 'Saldo disponible en Ualá:')}</span>
           <strong style="color:${S.balance>=S.cc.tcgChosenLimit?'#008057':'#CA2B2B'};">${fmtMoney(S.balance)}</strong>
         </div>
         <div style="font-size:30px;font-weight:900;color:#3564FD;margin:10px 0 4px;" id="tcgLimitDisplay">${fmtInt(S.cc.tcgChosenLimit)}</div>
         <input class="u-range" type="range" min="500" max="10000" step="100" value="${S.cc.tcgChosenLimit}" oninput="S.cc.tcgChosenLimit=Number(this.value);document.getElementById('tcgLimitDisplay').textContent=fmtInt(this.value);document.getElementById('tcgDepDisplay').textContent=fmtMoney(this.value);" />
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748B;"><span>$500 最低</span><span>$10,000 最高</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748B;"><span>${t('$500 最低', '$500 mín.')}</span><span>${t('$10,000 最高', '$10,000 máx.')}</span></div>
         <div class="kv-row" style="margin-top:10px;">
-          <span class="kv-k">需冻结等额保证金</span>
+          <span class="kv-k">${t('需冻结等额保证金', 'Garantía a reservar')}</span>
           <span class="kv-v" id="tcgDepDisplay">${fmtMoney(S.cc.tcgChosenLimit)}</span>
         </div>
-        <div class="u-helper">小贴士：可在右侧面板把余额切为「$1,200」体验余额不足三向挽回页。</div>
+        <div class="u-helper">${t('小贴士：可在右侧面板把余额切为「$1,200」体验余额不足三向挽回页。', 'El monto seleccionado se apartará de tu saldo disponible como garantía.')}</div>
       </div>
       <button class="u-btn primary" onclick="checkTcgLimitBalance()">${biInline('继续并确认冻结保证金', 'Continuar')}</button>
     `;
@@ -2802,27 +2816,27 @@ const SCREENS = {
         <p class="p-sub">${bi(`你选择的额度为 ${fmtMoney(S.cc.tcgChosenLimit)}，但账户当前只有 ${fmtMoney(S.balance)}。`, `Elegiste ${fmtMoney(S.cc.tcgChosenLimit)}, pero solo tienes ${fmtMoney(S.balance)}.`)}</p>
       </div>
       <div class="u-card amber-tint">
-        <div style="font-size:12.5px;color:#78350F;font-weight:700;margin-bottom:4px;">三向防流失挽回方案：</div>
-        <div style="font-size:12px;color:#78350F;line-height:1.45;">不用直接放弃！你可以立即补差充值、返回调低额度，或保留进度稍后再办。</div>
+        <div style="font-size:12.5px;color:#78350F;font-weight:700;margin-bottom:4px;">${t('三向防流失挽回方案：', 'Opciones para continuar con tu solicitud:')}</div>
+        <div style="font-size:12px;color:#78350F;line-height:1.45;">${t('不用直接放弃！你可以立即补差充值、返回调低额度，或保留进度稍后再办。', 'No pierdas tu avance: puedes agregar dinero ahora, bajar tu línea de crédito o continuar más tarde.')}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:9px;">
-        <button class="u-btn primary" onclick="S.balance+=5000;addLog('担保卡挽回 ①：模拟充值 +$5,000 到账，当前余额 '+fmtMoney(S.balance),'ok');showToast('充值 +$5,000 已到账');go('tcg_limit')">① 去充值（模拟 CLABE 到账 +$5,000）</button>
-        <button class="u-btn secondary" onclick="S.cc.tcgChosenLimit=Math.max(500,Math.floor(S.balance/100)*100);addLog('担保卡挽回 ②：返回调低信用额度至 '+fmtInt(S.cc.tcgChosenLimit),'info');go('tcg_limit')">② 调低信用额度（重选不超过余额）</button>
-        <button class="u-btn ghost" onclick="addLog('担保卡挽回 ③：选择稍后再办，保留指引回首页','info');go('home',false)">③ 稍后再办（回首页）</button>
+        <button class="u-btn primary" onclick="S.balance+=5000;addLog('担保卡挽回 ①：模拟充值 +$5,000 到账，当前余额 '+fmtMoney(S.balance),'ok');showToast('充值 +$5,000 已到账','Depósito de +$5,000 acreditado');go('tcg_limit')">${t('① 去充值（模拟 CLABE 到账 +$5,000）', '① Agregar dinero (simular depósito +$5,000)')}</button>
+        <button class="u-btn secondary" onclick="S.cc.tcgChosenLimit=Math.max(500,Math.floor(S.balance/100)*100);addLog('担保卡挽回 ②：返回调低信用额度至 '+fmtInt(S.cc.tcgChosenLimit),'info');go('tcg_limit')">${t('② 调低信用额度（重选不超过余额）', '② Ajustar mi línea al saldo disponible')}</button>
+        <button class="u-btn ghost" onclick="addLog('担保卡挽回 ③：选择稍后再办，保留指引回首页','info');go('home',false)">${t('③ 稍后再办（回首页）', '③ Continuar más tarde (ir al inicio)')}</button>
       </div>
     `;
   },
 
   tcg_user_data() {
     return `
-      <span class="badge coral">担保信用卡 TCG · 第 G4 步</span>
+      <span class="badge coral">${t('担保信用卡 TCG · 第 G4 步', 'Tarjeta Garantizada · Paso G4')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('核对你的个人与证件信息', 'Confirma tus datos personales')}</h2>
       <p class="p-sub">${bi('以上资料将正式写入你的信用卡合同，如需修改请联系客服。', 'Esta información será incluida en el contrato de tu tarjeta.')}</p>
       <div class="u-card">
-        <div class="kv-row"><span class="kv-k">姓名</span><span class="kv-v">${S.user.firstName} ${S.user.lastName1}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('姓名', 'Nombre')}</span><span class="kv-v">${S.user.firstName} ${S.user.lastName1}</span></div>
         <div class="kv-row"><span class="kv-k">CURP</span><span class="kv-v">${S.user.curp}</span></div>
         <div class="kv-row"><span class="kv-k">RFC</span><span class="kv-v">${S.user.rfc}</span></div>
-        <div class="kv-row"><span class="kv-k">住址</span><span class="kv-v" style="max-width:190px;">${S.user.addressStreet}, ${S.user.addressColony}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('住址', 'Domicilio')}</span><span class="kv-v" style="max-width:190px;">${S.user.addressStreet}, ${S.user.addressColony}</span></div>
       </div>
       <div class="u-card amber-tint">
         <label class="u-check" style="margin-bottom:0;">
@@ -2830,35 +2844,35 @@ const SCREENS = {
           <span>${biInline('我确认上述住址与我的官方证件（INE）一致。', 'Confirmo que mi domicilio corresponde al de mi identificación oficial.')}</span>
         </label>
       </div>
-      <button class="u-btn primary" onclick="if(!S.cc.tcgAddressConfirmed){showToast('必须勾选确认住址与证件一致');addLog('⛔ 担保卡 G4：未勾选住址确认，硬拦截','block');return;}go('tcg_summary')">${biInline('确认信息并看完整摘要', 'Confirmo los datos')}</button>
+      <button class="u-btn primary" onclick="if(!S.cc.tcgAddressConfirmed){showToast('必须勾选确认住址与证件一致','Debes confirmar que tu domicilio coincide con tu INE');addLog('⛔ 担保卡 G4：未勾选住址确认，硬拦截','block');return;}go('tcg_summary')">${biInline('确认信息并看完整摘要', 'Confirmo los datos')}</button>
     `;
   },
 
   tcg_summary() {
     return `
-      <span class="badge coral">担保信用卡 TCG · 第 G5 步</span>
+      <span class="badge coral">${t('担保信用卡 TCG · 第 G5 步', 'Tarjeta Garantizada · Paso G5')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('核对申请摘要并签署合同', 'Revisa tu solicitud y firma tu contrato')}</h2>
       <div class="u-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <strong style="font-size:13px;">① 卡片详情</strong>
-          <button class="inline-link" style="font-size:11.5px;" onclick="go('tcg_limit')">修改额度</button>
+          <strong style="font-size:13px;">${t('① 卡片详情', '① Detalles de la tarjeta')}</strong>
+          <button class="inline-link" style="font-size:11.5px;" onclick="go('tcg_limit')">${t('修改额度', 'Modificar línea')}</button>
         </div>
-        <div class="kv-row"><span class="kv-k">信用额度</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
-        <div class="kv-row"><span class="kv-k">冻结保证金</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
-        <div class="kv-row"><span class="kv-k">账单日 / 还款日</span><span class="kv-v">每月 10 日 / 30 日</span></div>
+        <div class="kv-row"><span class="kv-k">${t('信用额度', 'Línea de crédito')}</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('冻结保证金', 'Garantía reservada')}</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('账单日 / 还款日', 'Corte / Límite de pago')}</span><span class="kv-v">${t('每月 10 日 / 30 日', 'Día 10 / 30 de cada mes')}</span></div>
       </div>
       <div class="u-card">
-        <strong style="font-size:13px;display:block;margin-bottom:4px;">② 逾期息费（仅未按时还款适用）</strong>
-        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
-        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+        <strong style="font-size:13px;display:block;margin-bottom:4px;">${t('② 逾期息费（仅未按时还款适用）', '② Intereses (si no pagas a tiempo)')}</strong>
+        <div class="kv-row"><span class="kv-k">${t('固定年利率（示例）', 'Tasa anual fija (ejemplo)')}</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('CAT 不含 IVA（示例）', 'CAT sin IVA (ejemplo)')}</span><span class="kv-v">76.2%</span></div>
       </div>
       <div class="u-card green-tint">
-        <strong style="font-size:13px;color:#065F46;display:block;margin-bottom:4px;">③ 保证金在押收益</strong>
-        <div class="kv-row"><span class="kv-k">保证金年化收益率（示例）</span><span class="kv-v" style="color:#008057;">12.00%</span></div>
-        <div class="kv-row"><span class="kv-k">名义 GAT / 实际 GAT（示例）</span><span class="kv-v">12.68% / 8.32%</span></div>
+        <strong style="font-size:13px;color:#065F46;display:block;margin-bottom:4px;">${t('③ 保证金在押收益', '③ Rendimiento de tu garantía')}</strong>
+        <div class="kv-row"><span class="kv-k">${t('保证金年化收益率（示例）', 'Rendimiento anual (ejemplo)')}</span><span class="kv-v" style="color:#008057;">12.00%</span></div>
+        <div class="kv-row"><span class="kv-k">${t('名义 GAT / 实际 GAT（示例）', 'GAT Nominal / GAT Real (ejemplo)')}</span><span class="kv-v">12.68% / 8.32%</span></div>
       </div>
       <div class="u-card ${S.cfg.gpsAllowed?'blue-tint':'red-tint'}">
-        <div style="font-size:12px;margin-bottom:8px;font-weight:700;">${S.cfg.gpsAllowed?'📍 地理定位校验已通过':'❌ 定位权限被拒绝（请于右侧开启定位）'}</div>
+        <div style="font-size:12px;margin-bottom:8px;font-weight:700;">${S.cfg.gpsAllowed ? t('📍 地理定位校验已通过', '📍 Ubicación verificada correctamente') : t('❌ 定位权限被拒绝（请于右侧开启定位）', '❌ Ubicación denegada (actívala para continuar)')}</div>
         <label class="u-check" style="margin-bottom:0;">
           <input type="checkbox" ${S.cc.contractChecked?'checked':''} onchange="S.cc.contractChecked=this.checked" />
           <span>${biInline('我已阅读并同意《信用卡合同》，并确认冻结保证金与电子签署。', 'Acepto que leí el Contrato de tarjeta de crédito.')}</span>
@@ -2889,11 +2903,11 @@ const SCREENS = {
         <p class="p-sub">${bi('好消息：不必等实体卡到达，今天就可以直接用虚拟卡线上消费！','Ya puedes usar tu Tarjeta virtual para compras en línea.')}</p>
       </div>
       <div class="vcard ${isTdc?'tdc':'tcg'}">
-        <div style="display:flex;justify-content:space-between;"><strong>Ualá ${isTdc?'经典卡':'担保卡'}（虚拟卡已激活）</strong><span>Mastercard</span></div>
+        <div style="display:flex;justify-content:space-between;"><strong>${isTdc ? t('Ualá 经典卡（虚拟卡已激活）', 'Tarjeta Clásica (Virtual activa)') : t('Ualá 担保卡（虚拟卡已激活）', 'Tarjeta Garantizada (Virtual activa)')}</strong><span>Mastercard</span></div>
         <div class="vcard-num">5492 •••• •••• ${isTdc?'8821':'4416'}</div>
-        <div class="vcard-meta"><span>额度 ${fmtMoney(S.cc.limit)}</span><span>CVV 可随时查看</span></div>
+        <div class="vcard-meta"><span>${t('额度', 'Línea')} ${fmtMoney(S.cc.limit)}</span><span>${t('CVV 可随时查看', 'CVV dinámico disponible')}</span></div>
       </div>
-      ${!isTdc ? `<div class="u-card green-tint" style="font-size:12.5px;color:#065F46;">✓ 已从账户划扣并冻结保证金 ${fmtMoney(S.cc.limit)}，冻结期照常计息；按时还款 6 个月有机会退还保证金。</div>`:''}
+      ${!isTdc ? `<div class="u-card green-tint" style="font-size:12.5px;color:#065F46;">${t(`✓ 已从账户划扣并冻结保证金 ${fmtMoney(S.cc.limit)}，冻结期照常计息；按时还款 6 个月有机会退还保证金。`, `✓ Se reservó ${fmtMoney(S.cc.limit)} como garantía con rendimiento; al cumplir 6 meses de pagos puntuales podrás solicitar su liberación.`)}</div>`:''}
       <button class="u-btn primary" onclick="go('cc_dashboard',false)">${biInline('前往我的虚拟信用卡 / 激活管理', 'Ir a mi Tarjeta virtual')}</button>
     `;
   },
@@ -2904,52 +2918,57 @@ const SCREENS = {
       return `
         <h2 class="p-title">${bi('我的信用卡', 'Mis tarjetas')}</h2>
         <div class="u-card purple-tint">
-          <div style="font-size:14px;font-weight:800;color:#5B21B6;margin-bottom:6px;">你尚未持有 Ualá 信用卡</div>
-          <p class="p-sub" style="margin-bottom:10px;">支持免年费经典卡（TDC）与保证金计息担保卡（TCG），批卡即享虚拟卡。</p>
+          <div style="font-size:14px;font-weight:800;color:#5B21B6;margin-bottom:6px;">${t('你尚未持有 Ualá 信用卡', 'Aún no tienes una Tarjeta de Crédito Ualá')}</div>
+          <p class="p-sub" style="margin-bottom:10px;">${t('支持免年费经典卡（TDC）与保证金计息担保卡（TCG），批卡即享虚拟卡。', 'Elige entre nuestra Tarjeta Clásica sin anualidad o Garantizada con rendimientos. Usa tu versión virtual al instante.')}</p>
           <button class="u-btn primary" onclick="S.cc.sicChecked=false;go('cc_sic')">${biInline('立即申请信用卡', 'Solicitar tarjeta de crédito')}</button>
         </div>`;
     }
     const isTdc = S.cc.type === 'TDC';
-    const tl = ['卡片制作中', '物流已揽收', '正在派送中', '已送达'];
+    const tl = [
+      t('卡片制作中', 'En preparación'),
+      t('物流已揽收', 'Recolectada por paquetería'),
+      t('正在派送中', 'En camino a tu domicilio'),
+      t('已送达', 'Entregada')
+    ];
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h2 class="p-title" style="margin:0;">${isTdc?'经典信用卡':'担保信用卡'}</h2>
-        <span class="badge ${S.cc.frozenCard?'red':'green'}">${S.cc.frozenCard?'已临时冻结':'正常可用'}</span>
+        <h2 class="p-title" style="margin:0;">${isTdc ? t('经典信用卡', 'Tarjeta Clásica') : t('担保信用卡', 'Tarjeta Garantizada')}</h2>
+        <span class="badge ${S.cc.frozenCard?'red':'green'}">${S.cc.frozenCard ? t('已临时冻结', 'Congelada') : t('正常可用', 'Activa')}</span>
       </div>
       <div class="vcard ${isTdc?'tdc':'tcg'} ${S.cc.frozenCard?'frozen':''}">
         <div style="display:flex;justify-content:space-between;">
           <strong>Ualá ${isTdc?'TDC':'TCG'}</strong>
-          <span>${S.cc.physicalActivated?'虚拟+实体已激活':'虚拟卡可用 · 实体待激活'}</span>
+          <span>${S.cc.physicalActivated ? t('虚拟+实体已激活', 'Virtual y física activas') : t('虚拟卡可用 · 实体待激活', 'Virtual activa · Física pendiente')}</span>
         </div>
         <div class="vcard-num">${S.cc.revealSensitive ? (isTdc?'5492 8130 4490 8821':'5492 6620 1184 4416') : `5492 •••• •••• ${isTdc?'8821':'4416'}`}</div>
         <div class="vcard-meta">
-          <span>有效期 ${S.cc.revealSensitive?'08/29':'••/••'} · CVV ${S.cc.revealSensitive?'739':'•••'}</span>
-          <span>可用额度 ${fmtInt(S.cc.limit)}</span>
+          <span>${t('有效期', 'Vence')} ${S.cc.revealSensitive?'08/29':'••/••'} · CVV ${S.cc.revealSensitive?'739':'•••'}</span>
+          <span>${t('可用额度', 'Disponible')} ${fmtInt(S.cc.limit)}</span>
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
-        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.revealSensitive=!S.cc.revealSensitive;render()">${S.cc.revealSensitive?'隐藏卡号':'查看卡号/CVV'}</button>
-        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.frozenCard=!S.cc.frozenCard;addLog(S.cc.frozenCard?'已临时冻结信用卡':'已解除信用卡冻结','info');render()">${S.cc.frozenCard?'解除冻结':'临时冻结'}</button>
-        <button class="u-btn sm soft" style="width:100%;" onclick="openNipModal()">查看/改 NIP</button>
+        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.revealSensitive=!S.cc.revealSensitive;render()">${S.cc.revealSensitive ? t('隐藏卡号', 'Ocultar datos') : t('查看卡号/CVV', 'Ver datos / CVV')}</button>
+        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.frozenCard=!S.cc.frozenCard;addLog(S.cc.frozenCard?'已临时冻结信用卡':'已解除信用卡冻结','info');render()">${S.cc.frozenCard ? t('解除冻结', 'Descongelar') : t('临时冻结', 'Congelar')}</button>
+        <button class="u-btn sm soft" style="width:100%;" onclick="openNipModal()">${t('查看/改 NIP', 'Ver / Cambiar NIP')}</button>
       </div>
 
       <div class="u-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="font-size:13.5px;">📦 实体卡物流追踪</strong>
-          <span style="font-size:11px;color:#64748B;">运单 MX-99482103</span>
+          <strong style="font-size:13.5px;">${t('📦 实体卡物流追踪', '📦 Seguimiento de envío')}</strong>
+          <span style="font-size:11px;color:#64748B;">${t('运单', 'Guía')} MX-99482103</span>
         </div>
         <div class="timeline">
           ${tl.map((label,i)=>`<div class="tl-item"><span class="tl-dot ${i<S.cc.trackingStep?'done':i===S.cc.trackingStep?'active':''}">${i<S.cc.trackingStep?'✓':'•'}</span><span style="font-weight:${i===S.cc.trackingStep?'700':'400'};">${label}</span></div>`).join('')}
         </div>
-        ${!S.cc.physicalActivated ? `<button class="u-btn primary" style="margin-top:8px;" onclick="openActivateCardModal()">${biInline('激活实体卡（扫码 / 8 位数字码）', 'Activa tu tarjeta física')}</button>` : `<div style="font-size:12.5px;color:#008057;font-weight:700;margin-top:6px;">✅ 实体卡已激活，可携 4 位 NIP 在线下门店刷卡消费。</div>`}
+        ${!S.cc.physicalActivated ? `<button class="u-btn primary" style="margin-top:8px;" onclick="openActivateCardModal()">${biInline('激活实体卡（扫码 / 8 位数字码）', 'Activa tu tarjeta física')}</button>` : `<div style="font-size:12.5px;color:#008057;font-weight:700;margin-top:6px;">${t('✅ 实体卡已激活，可携 4 位 NIP 在线下门店刷卡消费。', '✅ Tarjeta física activada. Ya puedes pagar en comercios con tu NIP de 4 dígitos.')}</div>`}
       </div>
 
       ${!isTdc ? `
       <div class="u-card green-tint">
-        <strong style="font-size:13.5px;color:#065F46;display:block;margin-bottom:4px;">🎓 担保卡毕业退还保证金</strong>
-        <p style="font-size:12px;color:#047857;line-height:1.45;margin:0 0 10px;">当前已冻结保证金 ${fmtMoney(S.frozenGuarantee)}。按时还款满 6 个月，即可申请退还保证金并升级为常规经典卡。</p>
-        <button class="u-btn emerald" onclick="graduateTcgCard()">模拟按时还款满 6 个月 → 毕业退还保证金</button>
+        <strong style="font-size:13.5px;color:#065F46;display:block;margin-bottom:4px;">${t('🎓 担保卡毕业退还保证金', '🎓 Libera tu garantía')}</strong>
+        <p style="font-size:12px;color:#047857;line-height:1.45;margin:0 0 10px;">${t(`当前已冻结保证金 ${fmtMoney(S.frozenGuarantee)}。按时还款满 6 个月，即可申请退还保证金并升级为常规经典卡。`, `Garantía actual reservada: ${fmtMoney(S.frozenGuarantee)}. Tras 6 meses de pagos puntuales podrás liberar tu depósito y pasar a Tarjeta Clásica.`)}</p>
+        <button class="u-btn emerald" onclick="graduateTcgCard()">${t('模拟按时还款满 6 个月 → 毕业退还保证金', 'Simular 6 meses puntuales → Liberar garantía')}</button>
       </div>` : ''}
     `;
   },
@@ -2962,10 +2981,10 @@ const SCREENS = {
         <h2 class="p-title" style="color:#B91C1C;">${bi('通话期间无法使用贷款服务', 'No es posible usar Préstamos si estás en una llamada en curso')}</h2>
         <p class="p-sub">${bi('出于安全保护（防电信语音诱导诈骗），本节点在你挂断电话前已硬性阻断。', 'Por seguridad, esta opción se deshabilita mientras estás en una llamada telefónica.')}</p>
         <div class="u-card red-tint" style="text-align:left;font-size:12.5px;color:#7F1D1D;line-height:1.5;">
-          🛡️ <strong>双节点防电诈机制</strong>：Ualá 在「进入贷款专区」和「点击签约放款」两个时刻都会检测是否处于通话中。
+          ${t('🛡️ <strong>双节点防电诈机制</strong>：Ualá 在「进入贷款专区」和「点击签约放款」两个时刻都会检测是否处于通话中。', '🛡️ <strong>Doble protección antifraude</strong>: verificamos si tienes una llamada activa tanto al entrar a Préstamos como al confirmar el envío del dinero.')}
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <button class="u-btn primary" onclick="toggleInCall(false);enterLoansEntry()">挂断模拟通话并重新进入</button>
+          <button class="u-btn primary" onclick="toggleInCall(false);enterLoansEntry()">${t('挂断模拟通话并重新进入', 'Finalizar llamada y reintentar')}</button>
           <button class="u-btn secondary" onclick="go('home',false)">${biInline('返回首页', 'Ir al inicio')}</button>
         </div>
       </div>
@@ -2978,16 +2997,16 @@ const SCREENS = {
     if (elig === 'NOT_ELIGIBLE') {
       heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('暂未开放贷款额度','Todavía no tenés opciones de crédito')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('建议多使用账户收付和消费积累财务记录，系统将持续评估开放。','Antes, es necesario crear un historial financiero.')}</p></div>`;
     } else if (elig === 'OVERDUE') {
-      heroCard = `<div class="u-card red-tint"><h3 class="p-title" style="font-size:16px;color:#B91C1C;">逾期锁定 · 请先结清欠款</h3><p class="p-sub" style="margin-bottom:10px;">${bi('结清当前逾期金额后方可重新测算可借额度。','Para saber cuánto puedes pedir tienes que ponerte al día.')}</p><button class="u-btn danger" onclick="S.balance+=2000;addLog('模拟充值 +$2,000 用于结清逾期','ok');showToast('已模拟充值 +$2,000')">${biInline('立即充值', 'Ingresar dinero')}</button></div>`;
+      heroCard = `<div class="u-card red-tint"><h3 class="p-title" style="font-size:16px;color:#B91C1C;">${t('逾期锁定 · 请先结清欠款', 'Pago pendiente · Ponte al día')}</h3><p class="p-sub" style="margin-bottom:10px;">${bi('结清当前逾期金额后方可重新测算可借额度。','Para saber cuánto puedes pedir tienes que ponerte al día.')}</p><button class="u-btn danger" onclick="S.balance+=2000;addLog('模拟充值 +$2,000 用于结清逾期','ok');showToast('已模拟充值 +$2,000','Depósito simulado de +$2,000 acreditado')">${biInline('立即充值', 'Ingresar dinero')}</button></div>`;
     } else if (elig === 'DEVICE_COOLING') {
-      heroCard = `<div class="u-card blue-tint"><h3 class="p-title" style="font-size:16px;">换机安全保护期</h3><p class="p-sub" style="margin-bottom:0;">${bi('检测到近期更换新设备，系统正在重新评估你的信贷选项，暂屏蔽试算入口。','Estamos revisando opciones de crédito para tu perfil.')}</p></div>`;
+      heroCard = `<div class="u-card blue-tint"><h3 class="p-title" style="font-size:16px;">${t('换机安全保护期', 'Revisión de seguridad')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('检测到近期更换新设备，系统正在重新评估你的信贷选项，暂屏蔽试算入口。','Estamos revisando opciones de crédito para tu perfil.')}</p></div>`;
     } else if (elig === 'LIMIT_FULL') {
       heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('可用额度已用尽','Alcanzaste tu límite disponible')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('结清现有在途分期后，可再次申请新贷款。','Si tienes mensualidades activas, podrías solicitarlo al terminar de pagarlas.')}</p></div>`;
     } else {
       const offerAmt = elig === 'FIXED' ? 6000 : 15000;
       heroCard = `
         <div class="balance-card" style="background:linear-gradient(135deg,#006644 0%,#008057 58%,#3CC890 100%);box-shadow:0 12px 24px rgba(0,128,87,0.24);">
-          <div class="bal-top"><span>${biInline('当前可借额度（示例）','Puedes pedir:')}</span><span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${elig==='FIXED'?'唯一固定额':'自由区间'}</span></div>
+          <div class="bal-top"><span>${biInline('当前可借额度（示例）','Puedes pedir:')}</span><span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${elig==='FIXED' ? t('唯一固定额', 'Monto único') : t('自由区间', 'Rango flexible')}</span></div>
           <div class="bal-amount">${fmtMoney(offerAmt)}</div>
           <button class="u-btn" style="background:#FFFFFF;color:#008057;" onclick="startLoanApplication()">${biInline('开始试算并申请贷款', 'Simular préstamo')}</button>
         </div>`;
@@ -2997,25 +3016,29 @@ const SCREENS = {
     return `
       ${heroCard}
       <div class="tab-bar">
-        <button class="${S.loan.tab==='active'?'active':''}" onclick="S.loan.tab='active';render()">${biInline(`在途贷款 (${S.loan.activeLoans.length})`, 'En curso')}</button>
-        <button class="${S.loan.tab==='closed'?'active':''}" onclick="S.loan.tab='closed';render()">${biInline(`已结清 (${S.loan.closedLoans.length})`, 'Finalizados')}</button>
+        <button class="${S.loan.tab==='active'?'active':''}" onclick="S.loan.tab='active';render()">${biInline(`在途贷款 (${S.loan.activeLoans.length})`, `En curso (${S.loan.activeLoans.length})`)}</button>
+        <button class="${S.loan.tab==='closed'?'active':''}" onclick="S.loan.tab='closed';render()">${biInline(`已结清 (${S.loan.closedLoans.length})`, `Finalizados (${S.loan.closedLoans.length})`)}</button>
       </div>
-      ${list.length === 0 ? `<div class="u-card" style="text-align:center;color:#64748B;font-size:13px;padding:22px;">暂无${S.loan.tab==='active'?'在途':'已结清'}贷款记录</div>` :
-        list.map(l => `
+      ${list.length === 0 ? `<div class="u-card" style="text-align:center;color:#64748B;font-size:13px;padding:22px;">${S.loan.tab==='active' ? t('暂无在途贷款记录', 'No tienes préstamos en curso') : t('暂无已结清贷款记录', 'No tienes préstamos finalizados')}</div>` :
+        list.map(l => {
+          const stLabel = l.statusZh ? t(l.statusZh, l.statusEs) : t(l.status, l.statusEs || l.status);
+          const isClosed = (l.statusZh === '已结清' || l.status === '已结清');
+          return `
           <div class="u-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <strong>${fmtMoney(l.amount)} · ${l.term} 期</strong>
-              <span class="badge ${l.status==='已结清'?'blue':'green'}">${l.status}</span>
+              <strong>${fmtMoney(l.amount)} · ${l.term} ${t('期', 'cuotas')}</strong>
+              <span class="badge ${isClosed?'blue':'green'}">${stLabel}</span>
             </div>
-            <div style="font-size:12px;color:#555555;">月供约 ${fmtMoney(l.monthly)} · ${l.payDay ? `每月 ${l.payDay} 日自动扣款` : `结清日 ${l.date}`}</div>
+            <div style="font-size:12px;color:#555555;">${t('月供约', 'Cuota aprox.')} ${fmtMoney(l.monthly)} · ${l.payDay ? t(`每月 ${l.payDay} 日自动扣款`, `Cargo automático día ${l.payDay}`) : t(`结清日 ${l.date}`, `Liquidado el ${l.date}`)}</div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
     `;
   },
 
   loan_sic() {
     return `
-      <span class="badge green">个人贷款 · 第 L2 步</span>
+      <span class="badge green">${t('个人贷款 · 第 L2 步', 'Préstamo Personal · Paso L2')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('授权查询信用记录', 'Autoriza la consulta a tu historial crediticio')}</h2>
       <p class="p-sub">${bi('我们需要核验你的征信情况以确认最终可借额度。', 'Lo necesitamos para saber si puedes pedir un préstamo.')}</p>
       <div class="u-card green-tint">
@@ -3024,21 +3047,21 @@ const SCREENS = {
           <span>${biInline('我已阅读并同意授权查询墨西哥征信机构（SIC）。', 'He leído y acepto la consulta a las Sociedades de Información Crediticia.')}</span>
         </label>
       </div>
-      <button class="u-btn emerald" onclick="if(!S.loan.sicChecked){showToast('请先勾选征信查询授权');return;}addLog('贷款 L2：已授权查询 SIC 征信','info');go('loan_otp')">${biInline('同意并继续', 'Continuar')}</button>
+      <button class="u-btn emerald" onclick="if(!S.loan.sicChecked){showToast('请先勾选征信查询授权','Primero acepta la consulta a Buró de Crédito (SIC)');return;}addLog('贷款 L2：已授权查询 SIC 征信','info');go('loan_otp')">${biInline('同意并继续', 'Continuar')}</button>
     `;
   },
 
   loan_otp() {
     return `
-      <span class="badge green">个人贷款 · 第 L3 步</span>
+      <span class="badge green">${t('个人贷款 · 第 L3 步', 'Préstamo Personal · Paso L3')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('输入短信验证码（NIP）', `Ingresa el código que te enviamos al ****${S.user.phone.slice(-4)}`)}</h2>
       <p class="p-sub">${bi('确认本人意愿并同步完成征信查询校验。', 'Esto nos ayuda a confirmar tu identidad y consultar tu historial.')}</p>
       <div class="u-card">
         <div class="u-field">
-          <label class="u-label">6 位短信验证码</label>
+          <label class="u-label">${t('6 位短信验证码', 'Código SMS de 6 dígitos')}</label>
           <input class="u-input" maxlength="6" value="${S.loan.otp}" oninput="S.loan.otp=this.value" />
         </div>
-        <button class="u-btn sm soft" onclick="openLoanOtpLimitModal()">演练：触发单日验证超次锁定</button>
+        <button class="u-btn sm soft" onclick="openLoanOtpLimitModal()">${t('演练：触发单日验证超次锁定', 'Simular límite diario de intentos')}</button>
       </div>
       <button class="u-btn emerald" onclick="addLog('贷款 L3：短信验证码（NIP）核验通过','ok');go('loan_location')">${biInline('验证并继续', 'Continuar')}</button>
     `;
@@ -3046,17 +3069,17 @@ const SCREENS = {
 
   loan_location() {
     return `
-      <span class="badge amber">个人贷款 · 第 L4 步</span>
+      <span class="badge amber">${t('个人贷款 · 第 L4 步', 'Préstamo Personal · Paso L4')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('监管要求：允许获取你的位置', 'Permite el acceso a tu ubicación')}</h2>
       <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
         <div style="font-size:13px;font-weight:700;margin-bottom:5px;">
-          ${S.cfg.gpsAllowed?'✅ 已获得精准地理定位':'❌ 未获定位权限，已硬阻断'}
+          ${S.cfg.gpsAllowed ? t('✅ 已获得精准地理定位', '✅ Ubicación exacta verificada') : t('❌ 未获定位权限，已硬阻断', '❌ Permiso de ubicación denegado (Bloqueo)')}
         </div>
         <div style="font-size:12.5px;line-height:1.45;">
           ${bi('依据墨西哥金融监管要求，进入贷款试算前必须验证位置。', 'Por regulación, necesitamos conocer tu ubicación antes de avanzar.')}
         </div>
       </div>
-      <button class="u-btn emerald" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位，硬阻断无法试算');addLog('⛔ 贷款 L4：定位权限未开，硬阻断','block');return;}enterLoanSimulator()">${S.cfg.gpsAllowed?biInline('进入贷款试算器','Dar permiso y continuar'):biInline('重试定位','Reintentar')}</button>
+      <button class="u-btn emerald" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位，硬阻断无法试算','Permiso de ubicación requerido para simular');addLog('⛔ 贷款 L4：定位权限未开，硬阻断','block');return;}enterLoanSimulator()">${S.cfg.gpsAllowed?biInline('进入贷款试算器','Dar permiso y continuar'):biInline('重试定位','Reintentar')}</button>
     `;
   },
 
@@ -3066,12 +3089,12 @@ const SCREENS = {
     if (S.cfg.hasExistingLoan) S.loan.payDay = 15;
     const c = calcLoan(S.loan.amount, S.loan.term);
     return `
-      <span class="badge green">个人贷款 · 第 L5~L6 步</span>
+      <span class="badge green">${t('个人贷款 · 第 L5~L6 步', 'Préstamo Personal · Pasos L5–L6')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('你希望借多少钱？', '¿Cuánto dinero quieres pedir?')}</h2>
       <div class="u-card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="font-size:12px;color:#555;">${isFixed?'🔒 系统锁定唯一固定可借额':'可借区间：$1,000 ~ $15,000 MXN'}</span>
-          ${isFixed?`<span class="badge amber">不可改额</span>`:''}
+          <span style="font-size:12px;color:#555;">${isFixed ? t('🔒 系统锁定唯一固定可借额', '🔒 Monto único autorizado') : t('可借区间：$1,000 ~ $15,000 MXN', 'Disponible: $1,000 a $15,000 MXN')}</span>
+          ${isFixed?`<span class="badge amber">${t('不可改额', 'Monto fijo')}</span>`:''}
         </div>
         <div style="font-size:32px;font-weight:900;color:#008057;margin:6px 0;" id="loanAmtDisplay">${fmtInt(S.loan.amount)}</div>
         <input class="u-range" type="range" min="1000" max="15000" step="500" value="${S.loan.amount}" ${isFixed?'disabled':''} oninput="onLoanAmtChange(this.value)" />
@@ -3081,18 +3104,18 @@ const SCREENS = {
       <div class="u-card">
         <div style="font-size:13px;font-weight:700;margin-bottom:6px;">${bi('选择分期期数（月）', '¿A qué plazo quieres pagarlo?')}</div>
         <div class="chip-row">
-          ${[3,6,9,12,18].map(t=>`<button class="u-chip ${S.loan.term===t?'active':''}" onclick="S.loan.term=${t};render()">${t} 期</button>`).join('')}
+          ${[3,6,9,12,18].map(term=>`<button class="u-chip ${S.loan.term===term?'active':''}" onclick="S.loan.term=${term};render()">${term} ${t('期', 'meses')}</button>`).join('')}
         </div>
         <div style="font-size:13px;font-weight:700;margin:10px 0 6px;">${bi('每月希望哪天还款？', '¿Qué día de cada mes prefieres pagar?')}</div>
         <div class="chip-row">
-          ${[5,10,15,20,25].map(d=>`<button class="u-chip ${S.loan.payDay===d?'active':''}" ${S.cfg.hasExistingLoan&&d!==15?'disabled style="opacity:0.4;"':''} onclick="S.loan.payDay=${d};render()">每月 ${d} 日</button>`).join('')}
+          ${[5,10,15,20,25].map(d=>`<button class="u-chip ${S.loan.payDay===d?'active':''}" ${S.cfg.hasExistingLoan&&d!==15?'disabled style="opacity:0.4;"':''} onclick="S.loan.payDay=${d};render()">${t(`每月 ${d} 日`, `Día ${d}`)}</button>`).join('')}
         </div>
-        ${S.cfg.hasExistingLoan ? `<div style="font-size:11.5px;color:#1E40AF;background:#EFF6FF;padding:7px 9px;border-radius:8px;margin-top:6px;">🔗 已自动对齐你在途贷款的扣款日（每月 15 日），避免多日期漏还。</div>`:''}
+        ${S.cfg.hasExistingLoan ? `<div style="font-size:11.5px;color:#1E40AF;background:#EFF6FF;padding:7px 9px;border-radius:8px;margin-top:6px;">${t('🔗 已自动对齐你在途贷款的扣款日（每月 15 日），避免多日期漏还。', '🔗 Alineamos tu fecha de pago al día 15 de cada mes para que coincida con tu préstamo vigente.')}</div>`:''}
       </div>
 
       <div class="u-card green-tint">
-        <div class="kv-row"><span class="kv-k">预估月供（含税示例）</span><span class="kv-v" style="font-size:17px;color:#008057;">${fmtMoney(c.pmt)}</span></div>
-        <div class="kv-row"><span class="kv-k">固定年利率 / CAT 不含 IVA（示例）</span><span class="kv-v">${c.annualRatePct} / ${c.catPct}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('预估月供（含税示例）', 'Mensualidad estimada (con IVA, ejemplo)')}</span><span class="kv-v" style="font-size:17px;color:#008057;">${fmtMoney(c.pmt)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('固定年利率 / CAT 不含 IVA（示例）', 'Tasa anual fija / CAT sin IVA (ejemplo)')}</span><span class="kv-v">${c.annualRatePct} / ${c.catPct}</span></div>
         <button class="u-btn ghost" style="padding:4px 0 0;color:#008057;" onclick="go('loan_plan')">${biInline('查看逐期还款计划表 ›', 'Consultar plan de pago ›')}</button>
       </div>
       <button class="u-btn emerald" onclick="go('loan_summary')">${biInline('核对贷款详情摘要', 'Revisar detalles del préstamo')}</button>
@@ -3106,16 +3129,16 @@ const SCREENS = {
       const m = new Date(2027, i - 1, S.loan.payDay);
       const due = `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}-${String(m.getDate()).padStart(2,'0')}`;
       const amt = i === 1 ? Math.round((c.pmt * 1.03) * 100) / 100 : c.pmt;
-      rows += `<div class="plan-row"><div><strong>第 ${i} 期</strong><div style="font-size:11px;color:#64748B;">到期 ${due}</div></div><strong>${fmtMoney(amt)}</strong></div>`;
+      rows += `<div class="plan-row"><div><strong>${t(`第 ${i} 期`, `Cuota ${i}`)}</strong><div style="font-size:11px;color:#64748B;">${t('到期', 'Vence')} ${due}</div></div><strong>${fmtMoney(amt)}</strong></div>`;
     }
     return `
       <h2 class="p-title">${bi('逐期还款计划', 'Plan de pago')}</h2>
       <div class="u-card amber-tint" style="font-size:12px;color:#78350F;line-height:1.45;">
-        合规说明：若第 1 期月供与其他期金额略有差异，是由于放款日至首个还款日之间的实际计息天数不同所致。
+        ${t('合规说明：若第 1 期月供与其他期金额略有差异，是由于放款日至首个还款日之间的实际计息天数不同所致。', 'Nota: La primera mensualidad puede variar ligeramente según los días transcurridos entre el depósito y tu primera fecha de corte.')}
       </div>
       <div class="u-card" style="padding:4px 12px;">
         ${rows}
-        <div class="plan-row" style="background:#F0FDF4;border-radius:8px;margin:6px 0;"><strong>总还款额（示例）</strong><strong style="color:#008057;">${fmtMoney(c.totalPay)}</strong></div>
+        <div class="plan-row" style="background:#F0FDF4;border-radius:8px;margin:6px 0;"><strong>${t('总还款额（示例）', 'Total a pagar (ejemplo)')}</strong><strong style="color:#008057;">${fmtMoney(c.totalPay)}</strong></div>
       </div>
       <button class="u-btn emerald" onclick="go('loan_simulator')">${biInline('返回试算器', 'Volver al simulador')}</button>
     `;
@@ -3124,17 +3147,17 @@ const SCREENS = {
   loan_summary() {
     const c = calcLoan(S.loan.amount, S.loan.term);
     return `
-      <span class="badge green">个人贷款 · 第 L8 步</span>
+      <span class="badge green">${t('个人贷款 · 第 L8 步', 'Préstamo Personal · Paso L8')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('核对你的贷款详情摘要', 'Revisa el detalle del préstamo')}</h2>
       <div class="u-card">
-        <div class="kv-row"><span class="kv-k">借款本金</span><span class="kv-v">${fmtMoney(S.loan.amount)}</span></div>
-        <div class="kv-row"><span class="kv-k">分期期数</span><span class="kv-v">${S.loan.term} 个月</span></div>
-        <div class="kv-row"><span class="kv-k">每月自动扣款日</span><span class="kv-v">每月 ${S.loan.payDay} 日</span></div>
-        <div class="kv-row"><span class="kv-k">预估月供</span><span class="kv-v">${fmtMoney(c.pmt)}</span></div>
-        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">${c.annualRatePct}</span></div>
-        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">${c.catPct}</span></div>
-        <div class="kv-row"><span class="kv-k">总利息 / 16% IVA</span><span class="kv-v">${fmtMoney(c.totalInterest)} / ${fmtMoney(c.totalIva)}</span></div>
-        <div class="kv-row"><span class="kv-k">总还款额（示例）</span><span class="kv-v" style="color:#008057;font-size:15.5px;">${fmtMoney(c.totalPay)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('借款本金', 'Monto solicitado')}</span><span class="kv-v">${fmtMoney(S.loan.amount)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('分期期数', 'Plazo')}</span><span class="kv-v">${S.loan.term} ${t('个月', 'meses')}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('每月自动扣款日', 'Día de cobro automático')}</span><span class="kv-v">${t(`每月 ${S.loan.payDay} 日`, `Día ${S.loan.payDay} de cada mes`)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('预估月供', 'Mensualidad estimada')}</span><span class="kv-v">${fmtMoney(c.pmt)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('固定年利率（示例）', 'Tasa anual fija (ejemplo)')}</span><span class="kv-v">${c.annualRatePct}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('CAT 不含 IVA（示例）', 'CAT sin IVA (ejemplo)')}</span><span class="kv-v">${c.catPct}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('总利息 / 16% IVA', 'Intereses totales / IVA 16%')}</span><span class="kv-v">${fmtMoney(c.totalInterest)} / ${fmtMoney(c.totalIva)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('总还款额（示例）', 'Total a pagar (ejemplo)')}</span><span class="kv-v" style="color:#008057;font-size:15.5px;">${fmtMoney(c.totalPay)}</span></div>
       </div>
       <button class="u-btn emerald" onclick="go('loan_contract')">${biInline('无误，前往签约', 'Continuar')}</button>
     `;
@@ -3142,25 +3165,25 @@ const SCREENS = {
 
   loan_contract() {
     return `
-      <span class="badge red">个人贷款 · 第 L9~L10 步</span>
+      <span class="badge red">${t('个人贷款 · 第 L9~L10 步', 'Préstamo Personal · Pasos L9–L10')}</span>
       <h2 class="p-title" style="margin-top:8px;">${bi('补充收入来源并签署合同', 'Completa los datos y firma el contrato')}</h2>
       <div class="u-card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <strong style="font-size:12.5px;">已预填居住地址</strong>
-          <button class="inline-link" style="font-size:11.5px;color:#CA2B2B;" onclick="showToast('已记录「地址信息有误」反馈，可联系客服更正');addLog('贷款 L9：用户点击「信息有误」','warn')">信息有误</button>
+          <strong style="font-size:12.5px;">${t('已预填居住地址', 'Domicilio registrado')}</strong>
+          <button class="inline-link" style="font-size:11.5px;color:#CA2B2B;" onclick="showToast('已记录「地址信息有误」反馈，可联系客服更正','Reporte de domicilio registrado; puedes corregirlo en Soporte');addLog('贷款 L9：用户点击「信息有误」','warn')">${t('信息有误', 'Los datos son incorrectos')}</button>
         </div>
         <div style="font-size:12px;color:#475569;line-height:1.45;">${S.user.addressStreet} · ${S.user.addressColony} · CP ${S.user.addressZip}</div>
       </div>
       <div class="u-card">
         <div class="u-field" style="margin-bottom:0;">
-          <label class="u-label">收入来源（必选）</label>
+          <label class="u-label">${t('收入来源（必选）', 'Fuente de ingresos (obligatorio)')}</label>
           <select class="u-select" onchange="S.loan.incomeSource=this.value">
-            <option value="">请选择你的收入来源…</option>
-            <option ${S.loan.incomeSource==='受薪雇员'?'selected':''}>受薪雇员</option>
-            <option ${S.loan.incomeSource==='自由职业'?'selected':''}>自由职业</option>
-            <option ${S.loan.incomeSource==='个体商户'?'selected':''}>个体商户</option>
-            <option ${S.loan.incomeSource==='家庭汇款'?'selected':''}>家庭汇款</option>
-            <option ${S.loan.incomeSource==='退休金'?'selected':''}>退休金</option>
+            <option value="">${t('请选择你的收入来源…', 'Selecciona tu fuente de ingresos…')}</option>
+            <option value="EMP" ${S.loan.incomeSource==='EMP'||S.loan.incomeSource==='受薪雇员'?'selected':''}>${t('受薪雇员', 'Empleado asalariado')}</option>
+            <option value="FREE" ${S.loan.incomeSource==='FREE'||S.loan.incomeSource==='自由职业'?'selected':''}>${t('自由职业', 'Profesionista independiente')}</option>
+            <option value="BIZ" ${S.loan.incomeSource==='BIZ'||S.loan.incomeSource==='个体商户'?'selected':''}>${t('个体商户', 'Comerciante / Negocio propio')}</option>
+            <option value="FAM" ${S.loan.incomeSource==='FAM'||S.loan.incomeSource==='家庭汇款'?'selected':''}>${t('家庭汇款', 'Apoyo familiar / Remesas')}</option>
+            <option value="RET" ${S.loan.incomeSource==='RET'||S.loan.incomeSource==='退休金'?'selected':''}>${t('退休金', 'Pensión / Jubilación')}</option>
           </select>
         </div>
       </div>
@@ -3170,10 +3193,10 @@ const SCREENS = {
           <span>${biInline('我已阅读并同意《个人贷款合同》', 'He leído y acepto el Contrato del préstamo.')}</span>
         </label>
         <div style="font-size:11.5px;color:#1E3A8A;line-height:1.4;">
-          点击「申请贷款」即表示正式申贷，并<strong>授权每月从你的 Ualá 银行账户自动扣划应付分期款</strong>。
+          ${t('点击「申请贷款」即表示正式申贷，并<strong>授权每月从你的 Ualá 银行账户自动扣划应付分期款</strong>。', 'Al tocar "Pedir préstamo" formalizas tu solicitud y <strong>autorizas el cargo automático mensual desde tu Cuenta Ualá</strong>.')}
         </div>
       </div>
-      <div class="u-helper" style="text-align:center;color:#B91C1C;margin-bottom:8px;">🛡️ 点击瞬间将二次校验通话状态（可先点右侧「模拟通话中」测试拦截）</div>
+      <div class="u-helper" style="text-align:center;color:#B91C1C;margin-bottom:8px;">${t('🛡️ 点击瞬间将二次校验通话状态（可先点右侧「模拟通话中」测试拦截）', '🛡️ Validamos que no estés en llamada al momento de confirmar el préstamo.')}</div>
       <button class="u-btn emerald" onclick="submitLoanContract()">${biInline('申请贷款并放款', 'Pedir préstamo')}</button>
     `;
   },
@@ -3188,9 +3211,9 @@ const SCREENS = {
         <p class="p-sub">${isUala?bi('数分钟内即可在你的 Ualá 账户中查看到账金额（原型已实时入账）。','En minutos encontrarás el monto en tu Cuenta Ualá.'):bi('将在 24 个工作小时内打入你申报的本人名下他行账户。','Te depositaremos en la cuenta declarada dentro de las próximas 24 horas hábiles.')}</p>
       </div>
       <div class="u-card green-tint">
-        <div class="kv-row"><span class="kv-k">放款金额</span><span class="kv-v" style="color:#008057;">${fmtMoney(d.amount)}</span></div>
-        <div class="kv-row"><span class="kv-k">分期 / 扣款日</span><span class="kv-v">${d.term} 期 · 每月 ${d.payDay} 日自动扣款</span></div>
-        <div class="kv-row"><span class="kv-k">当前 Ualá 可用余额</span><span class="kv-v">${fmtMoney(S.balance)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('放款金额', 'Monto depositado')}</span><span class="kv-v" style="color:#008057;">${fmtMoney(d.amount)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('分期 / 扣款日', 'Plazo / Cargo')}</span><span class="kv-v">${d.term} ${t('期', 'meses')} · ${t(`每月 ${d.payDay} 日自动扣款`, `Cargo día ${d.payDay}`)}</span></div>
+        <div class="kv-row"><span class="kv-k">${t('当前 Ualá 可用余额', 'Saldo disponible en Ualá')}</span><span class="kv-v">${fmtMoney(S.balance)}</span></div>
       </div>
       <button class="u-btn primary" onclick="go('home',false)">${biInline('返回首页查看余额', 'Ir al inicio')}</button>
     `;
@@ -3213,11 +3236,11 @@ function submitSignupEmail() {
   const p3 = document.getElementById('chkGeoNotice').checked;
   const err = document.getElementById('emailErrBox');
   if (!email.includes('@') || !email.includes('.')) {
-    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">请输入有效的电子邮箱地址。</div>`;
+    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">${t('请输入有效的电子邮箱地址。', 'Ingresa un correo electrónico válido.')}</div>`;
     return;
   }
   if (!p1 || !p2 || !p3) {
-    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">请勾选全部 3 项合规声明后再继续。</div>`;
+    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">${t('请勾选全部 3 项合规声明后再继续。', 'Acepta los 3 avisos legales para continuar.')}</div>`;
     return;
   }
   S.regStatus = 'EMAIL_UNVERIFIED';
@@ -3229,7 +3252,7 @@ function submitSignupEmail() {
 
 function confirmEmailVerified() {
   if (!S.emailVerified) {
-    showToast('尚未点击邮件验证链接，请先点上方「模拟点击验证链接」');
+    showToast('尚未点击邮件验证链接，请先点上方「模拟点击验证链接」', 'Aún no verificas tu correo; toca primero el botón de validación');
     addLog('⛔ 拦截：邮箱尚未验证，禁止进入设密页', 'block');
     return;
   }
@@ -3241,7 +3264,7 @@ function resendEmail() {
   if (S.resendCountdown > 0) return;
   S.resendCountdown = 30;
   addLog(`已重发验证邮件至 ${S.user.email}`, 'info');
-  showToast('验证邮件已重发');
+  showToast('验证邮件已重发', 'Correo de verificación reenviado');
   clearInterval(resendTimer);
   resendTimer = setInterval(() => {
     S.resendCountdown -= 1;
@@ -3256,8 +3279,8 @@ function openChangeEmailModal() {
     <h3 class="p-title" style="font-size:17px;">${biInline('确认更换注册邮箱？','¿Quieres cambiar tu email?')}</h3>
     <p class="p-sub">${biInline('请注意：更换邮箱将清空前面进度，你需要重新填写新邮箱和密码、从头开始注册。','Al cambiarlo, comenzarás de nuevo tu registro escribiendo otro email y contraseña.')}</p>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <button class="u-btn danger" onclick="closeModal();S.emailVerified=false;S.regStatus='NONE';addLog('用户确认更换邮箱，清空进度返回重填','warn');go('signup_email',false)">确认更换并重来</button>
-      <button class="u-btn secondary" onclick="closeModal()">取消</button>
+      <button class="u-btn danger" onclick="closeModal();S.emailVerified=false;S.regStatus='NONE';addLog('用户确认更换邮箱，清空进度返回重填','warn');go('signup_email',false)">${t('确认更换并重来', 'Cambiar email y reiniciar')}</button>
+      <button class="u-btn secondary" onclick="closeModal()">${t('取消', 'Cancelar')}</button>
     </div>
   `, true);
 }
@@ -3267,11 +3290,11 @@ function checkPwRules(pw) {
   const hasRep = /(.)\1{2,}/.test(pw);
   const hasBrand = /uala|belanea|undostres/i.test(pw);
   return [
-    { label: '长度至少 8 位', ok: pw.length >= 8 },
-    { label: '包含至少 1 个大写字母、1 个数字、1 个符号', ok: /[A-Z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9\s]/.test(pw) },
-    { label: '不包含空格', ok: !/\s/.test(pw) },
-    { label: '不含连续数字或字母（如 1234 / abcd）', ok: !hasSeq },
-    { label: '不含重复字符（如 aaa / 111）及品牌词（Ualá）', ok: !hasRep && !hasBrand }
+    { label: t('长度至少 8 位', 'Mínimo 8 caracteres'), ok: pw.length >= 8 },
+    { label: t('包含至少 1 个大写字母、1 个数字、1 个符号', 'Al menos 1 mayúscula, 1 número y 1 símbolo'), ok: /[A-Z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9\s]/.test(pw) },
+    { label: t('不包含空格', 'Sin espacios'), ok: !/\s/.test(pw) },
+    { label: t('不含连续数字或字母（如 1234 / abcd）', 'Sin secuencias de números o letras (ej. 1234 / abcd)'), ok: !hasSeq },
+    { label: t('不含重复字符（如 aaa / 111）及品牌词（Ualá）', 'Sin caracteres repetidos ni palabras como Ualá'), ok: !hasRep && !hasBrand }
   ];
 }
 function renderPwRulesHtml(rules) {
@@ -3293,7 +3316,7 @@ function submitPassword() {
 
 function submitSignupPhone() {
   if ((S.user.phone||'').length !== 10) {
-    showToast('请输入 10 位墨西哥手机号');
+    showToast('请输入 10 位墨西哥手机号', 'Ingresa tu celular a 10 dígitos');
     return;
   }
   addLog('第 4 步：手机号短信验证通过（含开户与征信知情确认）', 'ok');
@@ -3303,34 +3326,41 @@ function submitSignupPhone() {
 function openIvrModal() {
   openModal(`
     <h3 class="p-title" style="font-size:17px;">${biInline('收不到短信？语音热线兜底','Recibe el código por llamada')}</h3>
-    <p class="p-sub">请拨打免费客服热线获取语音验证码：</p>
+    <p class="p-sub">${t('请拨打免费客服热线获取语音验证码：', 'Llama sin costo para escuchar tu código:')}</p>
     <div class="u-card blue-tint" style="font-size:13px;line-height:1.7;">
       <strong>📞 800 2888 222</strong><br/>
-      1. 接通后按 <strong>1</strong><br/>
-      2. 再按 <strong>3</strong><br/>
-      3. 最后按 <strong>5</strong>，收听验证码
+      ${t('1. 接通后按 <strong>1</strong><br/>2. 再按 <strong>3</strong><br/>3. 最后按 <strong>5</strong>，收听验证码', '1. Marca la opción <strong>1</strong><br/>2. Luego marca <strong>3</strong><br/>3. Finalmente marca <strong>5</strong> para escuchar tu código')}
     </div>
-    <button class="u-btn primary" onclick="closeModal();addLog('已查看 IVR 语音验证码兜底指引','info')">我知道了，返回填写</button>
+    <button class="u-btn primary" onclick="closeModal();addLog('已查看 IVR 语音验证码兜底指引','info')">${t('我知道了，返回填写', 'Entendido')}</button>
   `);
 }
 
 function showCurpBlock(kind) {
   const map = {
-    age: ['未成年硬拦截', '根据墨西哥银行法规，开户须年满 18 周岁。系统检测到出生日期不满 18 岁，直接拒绝开户。'],
-    expired: ['证件过期硬拦截', '你的身份证件已过有效期，请更换有效证件后重新发起开户。'],
-    dup: ['CURP 重复开户拦截', '该居民人口号（CURP）已关联一个 Ualá 账户，请直接使用原邮箱与密码登录。']
+    age: [
+      t('未成年硬拦截', 'Debes ser mayor de 18 años'),
+      t('根据墨西哥银行法规，开户须年满 18 周岁。系统检测到出生日期不满 18 岁，直接拒绝开户。', 'Por regulación bancaria en México, debes tener al menos 18 años para abrir tu cuenta.')
+    ],
+    expired: [
+      t('证件过期硬拦截', 'Tu identificación está vencida'),
+      t('你的身份证件已过有效期，请更换有效证件后重新发起开户。', 'Tu identificación oficial perdió vigencia. Intenta con un documento vigente.')
+    ],
+    dup: [
+      t('CURP 重复开户拦截', 'Ya tienes una cuenta con este CURP'),
+      t('该居民人口号（CURP）已关联一个 Ualá 账户，请直接使用原邮箱与密码登录。', 'Este CURP ya está asociado a una cuenta Ualá. Inicia sesión con tu email y contraseña.')
+    ]
   };
-  addLog(`⛔ 第 6 步触发${map[kind][0]}`, 'block');
+  addLog(`⛔ 第 6 步触发${kind === 'age' ? '未成年硬拦截' : kind === 'expired' ? '证件过期硬拦截' : 'CURP 重复开户拦截'}`, 'block');
   openModal(`
     <h3 class="p-title" style="font-size:17px;color:#B91C1C;">${map[kind][0]}</h3>
     <p class="p-sub">${map[kind][1]}</p>
-    <button class="u-btn primary" onclick="closeModal()">返回修改演练</button>
+    <button class="u-btn primary" onclick="closeModal()">${t('返回修改演练', 'Entendido')}</button>
   `, true);
 }
 
 function submitProfileSic() {
   if (!S.user.sicConsentSignup) {
-    showToast('请先勾选 SIC 征信查询授权');
+    showToast('请先勾选 SIC 征信查询授权', 'Primero autoriza la consulta a SIC');
     addLog('⛔ 第 7 步：未勾选征信查询授权，无法继续', 'block');
     return;
   }
@@ -3339,9 +3369,9 @@ function submitProfileSic() {
 }
 
 function submitTaxAndAddress() {
-  if ((S.user.rfc||'').length !== 13) { showToast('RFC 须为 13 位字母数字'); return; }
+  if ((S.user.rfc||'').length !== 13) { showToast('RFC 须为 13 位字母数字', 'El RFC debe tener 13 caracteres'); return; }
   if (!S.cfg.gpsAllowed) {
-    showToast('拒绝地理定位，无法推进开户');
+    showToast('拒绝地理定位，无法推进开户', 'Debes activar tu ubicación para continuar');
     addLog('⛔ 第 8 步：未开启地理定位权限，监管硬阻断', 'block');
     return;
   }
@@ -3357,7 +3387,7 @@ function submitTaxAndAddress() {
 
 function submitSignupContract() {
   if (!S.contractDepositChecked) {
-    showToast('必须勾选《存款账户开户合同》方可继续');
+    showToast('必须勾选《存款账户开户合同》方可继续', 'Debes aceptar el Contrato de cuenta de depósito');
     return;
   }
   const hasCardOffer = S.cfg.embeddedOffer !== 'NONE';
@@ -3390,7 +3420,7 @@ function submitSignupContract() {
 
 function finishOnboardingPin() {
   if ((S.user.pin1||'').length !== 6 || S.user.pin1 !== S.user.pin2) {
-    showToast('请确保两次输入的 6 位安全密码一致');
+    showToast('请确保两次输入的 6 位安全密码一致', 'Asegúrate de que ambos NIP de 6 dígitos coincidan');
     return;
   }
   S.regStatus = 'ACTIVE';
@@ -3400,12 +3430,12 @@ function finishOnboardingPin() {
 
 function saveTaxRfc() {
   if ((S.user.rfc||'').length !== 13 || (S.user.taxZip||'').length !== 5) {
-    showToast('请填写 13 位 RFC 与 5 位税务邮编');
+    showToast('请填写 13 位 RFC 与 5 位税务邮编', 'Ingresa un RFC de 13 caracteres y CP fiscal de 5 dígitos');
     return;
   }
   S.rfcCompleted = true;
   addLog('✅ 税务资料（RFC）补全完成，已解锁个人贷款与账户高息收益', 'ok');
-  showToast('税务资料已保存，信贷能力已解锁');
+  showToast('税务资料已保存，信贷能力已解锁', 'Datos fiscales guardados; beneficios desbloqueados');
   go('home', false);
 }
 
@@ -3414,13 +3444,15 @@ function renderBeneficiarySum() {
   const el = document.getElementById('benSumBox');
   if (el) {
     el.style.color = sum === 100 ? '#008057' : '#CA2B2B';
-    el.textContent = `当前占比合计：${sum}% ${sum===100?'✅ 校验通过':'❌ 必须恰好等于 100%'}`;
+    el.textContent = sum === 100
+      ? t(`当前占比合计：${sum}% ✅ 校验通过`, `Suma actual: ${sum}% ✅ Validado`)
+      : t(`当前占比合计：${sum}% ❌ 必须恰好等于 100%`, `Suma actual: ${sum}% ❌ Debe sumar 100%`);
   }
 }
 function submitN4Beneficiaries() {
   const sum = S.n4.beneficiaries.reduce((s,b)=>s+Number(b.pct||0),0);
   if (sum !== 100) {
-    showToast('受益人占比合计必须恰好为 100%');
+    showToast('受益人占比合计必须恰好为 100%', 'Los porcentajes deben sumar exactamente 100%');
     addLog(`⛔ N4 升级阻断：受益人占比合计为 ${sum}%（须为 100%）`, 'block');
     return;
   }
@@ -3429,12 +3461,12 @@ function submitN4Beneficiaries() {
 }
 function finishN4Upgrade() {
   if (!S.n4.contractChecked) {
-    showToast('请勾选同意 N4 升级合同');
+    showToast('请勾选同意 N4 升级合同', 'Acepta el contrato de Nivel 4 para continuar');
     return;
   }
   S.accountLevel = 'N4';
   addLog('🎉 N2 → N4 完整账户升级完成，已解除月入账上限并解锁更高授信！', 'ok');
-  showToast('恭喜！已升级为 N4 完整账户');
+  showToast('恭喜！已升级为 N4 完整账户', '¡Felicidades! Ya tienes Cuenta Nivel 4');
   go('home', false);
 }
 
@@ -3456,7 +3488,7 @@ function runCcPrefilter() {
   }, 950);
 }
 function signClassicCard() {
-  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》'); return; }
+  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》', 'Acepta primero el Contrato de Tarjeta de Crédito'); return; }
   S.cc.owned = true;
   S.cc.type = 'TDC';
   S.cc.limit = 15000;
@@ -3481,20 +3513,20 @@ function checkTcgLimitBalance() {
   }
   openModal(`
     <h3 class="p-title" style="font-size:17px;">${biInline('确认冻结保证金','Todo listo para continuar')}</h3>
-    <p class="p-sub">我们将从你的 Ualá 账户划扣并冻结 <strong>${fmtMoney(lim)}</strong> 作为担保卡保证金；冻结期间照常计息，积累良好信用后退还。</p>
+    <p class="p-sub">${t(`我们将从你的 Ualá 账户划扣并冻结 <strong>${fmtMoney(lim)}</strong> 作为担保卡保证金；冻结期间照常计息，积累良好信用后退还。`, `Apartaremos <strong>${fmtMoney(lim)}</strong> de tu Cuenta Ualá como garantía. Tu dinero seguirá generando rendimientos.`)}</p>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <button class="u-btn primary" onclick="closeModal();addLog('担保卡 G3：用户二次确认冻结保证金 '+fmtMoney(${lim}),'info');go('tcg_user_data')">确认并继续</button>
-      <button class="u-btn secondary" onclick="closeModal()">返回修改额度</button>
+      <button class="u-btn primary" onclick="closeModal();addLog('担保卡 G3：用户二次确认冻结保证金 '+fmtMoney(${lim}),'info');go('tcg_user_data')">${t('确认并继续', 'Confirmar y continuar')}</button>
+      <button class="u-btn secondary" onclick="closeModal()">${t('返回修改额度', 'Cambiar línea')}</button>
     </div>
   `, true);
 }
 function signGuaranteedCard() {
   if (!S.cfg.gpsAllowed) {
-    showToast('定位权限被拒绝，硬阻断无法签约');
+    showToast('定位权限被拒绝，硬阻断无法签约', 'Permiso de ubicación requerido para firmar');
     addLog('⛔ 担保卡 G5：定位权限未开，硬阻断', 'block');
     return;
   }
-  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》'); return; }
+  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》', 'Acepta primero el Contrato de Tarjeta de Crédito'); return; }
   const lim = S.cc.tcgChosenLimit;
   S.balance -= lim;
   S.frozenGuarantee += lim;
@@ -3507,25 +3539,25 @@ function signGuaranteedCard() {
 }
 function openActivateCardModal() {
   openModal(`
-    <h3 class="p-title" style="font-size:17px;">激活实体信用卡</h3>
-    <p class="p-sub">请选择激活方式（卡背二维码或下方 8 位数字码）：</p>
-    <button class="u-btn primary" style="margin-bottom:10px;" onclick="S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过扫描卡背二维码激活实体卡！','ok');showToast('实体卡激活成功！');render()">📷 模拟扫描卡背二维码激活</button>
+    <h3 class="p-title" style="font-size:17px;">${t('激活实体信用卡', 'Activa tu tarjeta física')}</h3>
+    <p class="p-sub">${t('请选择激活方式（卡背二维码或下方 8 位数字码）：', 'Escanea el código QR al reverso o ingresa los 8 dígitos:')}</p>
+    <button class="u-btn primary" style="margin-bottom:10px;" onclick="S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过扫描卡背二维码激活实体卡！','ok');showToast('实体卡激活成功！','¡Tarjeta física activada!');render()">${t('📷 模拟扫描卡背二维码激活', '📷 Simular escaneo de código QR')}</button>
     <div class="u-field" style="margin-bottom:8px;">
-      <label class="u-label">或者手动输入二维码下方 8 位数字码</label>
+      <label class="u-label">${t('或者手动输入二维码下方 8 位数字码', 'O escribe el código de 8 dígitos')}</label>
       <input class="u-input" id="actCode8" maxlength="8" value="73819204" />
     </div>
-    <button class="u-btn secondary" onclick="const v=document.getElementById('actCode8').value;if(v.length!==8){showToast('请输入完整 8 位数字码');return;}S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过 8 位数字码激活实体卡！','ok');showToast('实体卡激活成功！');render()">输入 8 位数字码激活</button>
+    <button class="u-btn secondary" onclick="const v=document.getElementById('actCode8').value;if(v.length!==8){showToast('请输入完整 8 位数字码','Ingresa los 8 dígitos completos');return;}S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过 8 位数字码激活实体卡！','ok');showToast('实体卡激活成功！','¡Tarjeta física activada!');render()">${t('输入 8 位数字码激活', 'Activar con 8 dígitos')}</button>
   `);
 }
 function openNipModal() {
   openModal(`
-    <h3 class="p-title" style="font-size:17px;">消费与取现密码（NIP）</h3>
+    <h3 class="p-title" style="font-size:17px;">${t('消费与取现密码（NIP）', 'Tu NIP de compras y cajero')}</h3>
     <div class="u-card blue-tint" style="text-align:center;">
-      <div style="font-size:12px;color:#1E40AF;">系统分配的 4 位 NIP</div>
+      <div style="font-size:12px;color:#1E40AF;">${t('系统分配的 4 位 NIP', 'NIP asignado de 4 dígitos')}</div>
       <div style="font-size:34px;font-weight:900;letter-spacing:8px;color:#1E3A8A;margin:6px 0;">${S.cc.nip}</div>
     </div>
-    <p class="p-sub" style="font-size:12px;">如需修改 NIP：App 内提交新密后，须在 <strong>24 小时内前往合作银行 ATM（桑坦德、汇丰、丰业、花旗墨西哥）</strong>做一次余额查询或取现同步生效。</p>
-    <button class="u-btn primary" onclick="closeModal()">知道了</button>
+    <p class="p-sub" style="font-size:12px;">${t('如需修改 NIP：App 内提交新密后，须在 <strong>24 小时内前往合作银行 ATM（桑坦德、汇丰、丰业、花旗墨西哥）</strong>做一次余额查询或取现同步生效。', 'Si deseas cambiar tu NIP desde la app, deberás realizar una consulta de saldo o retiro en un <strong>cajero participante (Santander, HSBC, Scotiabank, Banamex) dentro de las siguientes 24 hs</strong>.')}</p>
+    <button class="u-btn primary" onclick="closeModal()">${t('知道了', 'Entendido')}</button>
   `);
 }
 function graduateTcgCard() {
@@ -3534,7 +3566,7 @@ function graduateTcgCard() {
   S.frozenGuarantee = 0;
   S.cc.type = 'TDC';
   addLog(`🎓 担保卡毕业成功！已解冻退还保证金 ${fmtMoney(refund)} 至可用余额，卡片升级为常规经典卡`, 'ok');
-  showToast(`已退还保证金 ${fmtMoney(refund)}！`);
+  showToast(`已退还保证金 ${fmtMoney(refund)}！`, `¡Garantía liberada: ${fmtMoney(refund)}!`);
   render();
 }
 
@@ -3543,11 +3575,11 @@ function enterLoansEntry() {
   if (!S.rfcCompleted) {
     addLog('⚠️ 贷款前置拦截：尚未补全税务资料 RFC，引导先补税', 'warn');
     openModal(`
-      <h3 class="p-title" style="font-size:17px;">需先完善税务资料（RFC）</h3>
-      <p class="p-sub">依据墨西哥监管说明，填写完整 13 位 RFC 税务资料后方可解锁个人贷款申请。</p>
+      <h3 class="p-title" style="font-size:17px;">${t('需先完善税务资料（RFC）', 'Completa primero tu RFC')}</h3>
+      <p class="p-sub">${t('依据墨西哥监管说明，填写完整 13 位 RFC 税务资料后方可解锁个人贷款申请。', 'Por regulación en México, necesitamos tu RFC de 13 caracteres para habilitar los préstamos.')}</p>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button class="u-btn primary" onclick="closeModal();go('tax_rfc')">立即去补全 RFC</button>
-        <button class="u-btn secondary" onclick="closeModal()">取消</button>
+        <button class="u-btn primary" onclick="closeModal();go('tax_rfc')">${t('立即去补全 RFC', 'Completar RFC ahora')}</button>
+        <button class="u-btn secondary" onclick="closeModal()">${t('取消', 'Cancelar')}</button>
       </div>
     `, true);
     return;
@@ -3572,8 +3604,8 @@ function openLoanOtpLimitModal() {
   addLog('⛔ 贷款 L3：已演练触发「短信验证单日超次锁定」', 'block');
   openModal(`
     <h3 class="p-title" style="font-size:17px;color:#B91C1C;">${biInline('已达今日验证次数上限','Alcanzaste el límite diario de intentos')}</h3>
-    <p class="p-sub">出于安全保护，今日已暂停验证码核验，请明日再试或联系 hola@uala.mx。</p>
-    <button class="u-btn primary" onclick="closeModal();go('home',false)">返回首页</button>
+    <p class="p-sub">${t('出于安全保护，今日已暂停验证码核验，请明日再试或联系 hola@uala.mx。', 'Por seguridad, pausamos los envíos de código por hoy. Intenta mañana o escríbenos a hola@uala.mx.')}</p>
+    <button class="u-btn primary" onclick="closeModal();go('home',false)">${t('返回首页', 'Ir al inicio')}</button>
   `, true);
 }
 function enterLoanSimulator() {
@@ -3581,16 +3613,16 @@ function enterLoanSimulator() {
   if (S.cfg.loanEligibility === 'FIXED' && !S.loan.fixedDialogSeen) {
     S.loan.fixedDialogSeen = true;
     openModal(`
-      <h3 class="p-title" style="font-size:17px;">🔒 可申请固定金额 $6,000 MXN</h3>
-      <p class="p-sub">基于你当前的信用画像，本次仅可申请这一精确金额（不可自行增减）。</p>
-      <button class="u-btn emerald" onclick="closeModal()">知道了</button>
+      <h3 class="p-title" style="font-size:17px;">${t('🔒 可申请固定金额 $6,000 MXN', '🔒 Monto único disponible: $6,000 MXN')}</h3>
+      <p class="p-sub">${t('基于你当前的信用画像，本次仅可申请这一精确金额（不可自行增减）。', 'Según tu perfil crediticio, esta oferta corresponde a un monto único que no puede modificarse.')}</p>
+      <button class="u-btn emerald" onclick="closeModal()">${t('知道了', 'Entendido')}</button>
     `, true);
   } else if (S.cfg.hasExistingLoan && !S.loan.alignDialogSeen) {
     S.loan.alignDialogSeen = true;
     openModal(`
-      <h3 class="p-title" style="font-size:17px;">🔗 还款日已自动对齐</h3>
-      <p class="p-sub">系统检测到你名下有在途贷款，本笔新贷款已自动对齐至<strong>每月 15 日</strong>统一扣款，防止多日期漏还。</p>
-      <button class="u-btn emerald" onclick="closeModal()">知道了</button>
+      <h3 class="p-title" style="font-size:17px;">${t('🔗 还款日已自动对齐', '🔗 Fecha de pago unificada')}</h3>
+      <p class="p-sub">${t('系统检测到你名下有在途贷款，本笔新贷款已自动对齐至<strong>每月 15 日</strong>统一扣款，防止多日期漏还。', 'Como ya tienes un préstamo activo, este nuevo préstamo se cobrará el mismo <strong>día 15 de cada mes</strong>.')}</p>
+      <button class="u-btn emerald" onclick="closeModal()">${t('知道了', 'Entendido')}</button>
     `, true);
   }
 }
@@ -3600,12 +3632,12 @@ function onLoanAmtChange(v) {
 }
 function submitLoanContract() {
   if (!S.loan.incomeSource) {
-    showToast('请先选择「收入来源」');
+    showToast('请先选择「收入来源」', 'Selecciona tu fuente de ingresos');
     addLog('⛔ 贷款 L9：未申报收入来源，阻断签约', 'block');
     return;
   }
   if (!S.loan.contractChecked) {
-    showToast('请先勾选同意《个人贷款合同》');
+    showToast('请先勾选同意《个人贷款合同》', 'Acepta primero el Contrato del préstamo');
     return;
   }
   if (S.cfg.inCall) {
@@ -3620,7 +3652,8 @@ function submitLoanContract() {
     term: S.loan.term,
     payDay: S.loan.payDay,
     monthly: c.pmt,
-    status: S.cfg.disburseChannel === 'UALA' ? '还款中（已到账）' : '24h 打款中'
+    statusZh: S.cfg.disburseChannel === 'UALA' ? '还款中（已到账）' : '24h 打款中',
+    statusEs: S.cfg.disburseChannel === 'UALA' ? 'En curso (depositado)' : 'Depósito en 24 hs'
   };
   S.loan.activeLoans.unshift(record);
   S.loan.lastDisbursed = record;
@@ -3636,31 +3669,30 @@ function submitLoanContract() {
 // -------- AUXILIARY MODALS --------
 function openCashInModal() {
   openModal(`
-    <h3 class="p-title" style="font-size:17px;">充值至 Ualá 账户</h3>
+    <h3 class="p-title" style="font-size:17px;">${t('充值至 Ualá 账户', 'Ingresa dinero a tu Ualá')}</h3>
     <div class="u-card blue-tint">
-      <div style="font-size:11.5px;color:#1E40AF;">专属 18 位 CLABE 收款账号（示例）</div>
+      <div style="font-size:11.5px;color:#1E40AF;">${t('专属 18 位 CLABE 收款账号（示例）', 'Tu CLABE interbancaria de 18 dígitos (ejemplo)')}</div>
       <div style="font-size:16px;font-weight:900;letter-spacing:1px;margin:4px 0;">6461 8014 2900 3847 12</div>
     </div>
-    <button class="u-btn primary" onclick="S.balance+=5000;closeModal();addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000');render()">模拟银行转账到账 +$5,000 MXN</button>
+    <button class="u-btn primary" onclick="S.balance+=5000;closeModal();addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000','Depósito acreditado +$5,000');render()">${t('模拟银行转账到账 +$5,000 MXN', 'Simular transferencia +$5,000 MXN')}</button>
   `);
 }
 function openPagareModal() {
   openModal(`
-    <h3 class="p-title" style="font-size:17px;">活期收益（Tasa Plus）与定期存单（Pagaré）</h3>
+    <h3 class="p-title" style="font-size:17px;">${t('活期收益（Tasa Plus）与定期存单（Pagaré）', 'Rendimientos Tasa Plus y Pagaré')}</h3>
     <div class="u-card green-tint" style="font-size:12.5px;color:#065F46;line-height:1.6;">
-      • <strong>账户活期收益</strong>：达标消费解锁高息（例：12% 年化，示例占位）<br/>
-      • <strong>定期存单 Pagaré</strong>：受 IPAB 存款保险保障（最高 400,000 UDIS），灵活锁期生息
+      ${t('• <strong>账户活期收益</strong>：达标消费解锁高息（例：12% 年化，示例占位）<br/>• <strong>定期存单 Pagaré</strong>：受 IPAB 存款保险保障（最高 400,000 UDIS），灵活锁期生息', '• <strong>Rendimiento a la vista</strong>: desbloquea Tasa Plus al usar tu cuenta (ej. 12% anual referencial)<br/>• <strong>Pagaré Ualá</strong>: protegido por el IPAB hasta por 400,000 UDIS con plazo fijo')}
     </div>
-    <button class="u-btn primary" onclick="closeModal()">返回</button>
+    <button class="u-btn primary" onclick="closeModal()">${t('返回', 'Volver')}</button>
   `);
 }
 function openMoreMenu() {
   openModal(`
-    <h3 class="p-title" style="font-size:17px;">更多功能</h3>
+    <h3 class="p-title" style="font-size:17px;">${t('更多功能', 'Más opciones')}</h3>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <button class="u-btn secondary" onclick="closeModal();go('tax_rfc')">完善 / 查看税务资料（RFC）</button>
-      <button class="u-btn secondary" onclick="closeModal();S.n4.step=0;go('n4_upgrade')">N2 → N4 完整账户升级</button>
-      <button class="u-btn ghost" style="color:#CA2B2B;" onclick="closeModal();go('welcome',false)">退出登录</button>
+      <button class="u-btn secondary" onclick="closeModal();go('tax_rfc')">${t('完善 / 查看税务资料（RFC）', 'Consultar o completar RFC')}</button>
+      <button class="u-btn secondary" onclick="closeModal();S.n4.step=0;go('n4_upgrade')">${t('N2 → N4 完整账户升级', 'Subir a Cuenta Nivel 4 (N4)')}</button>
+      <button class="u-btn ghost" style="color:#CA2B2B;" onclick="closeModal();go('welcome',false)">${t('退出登录', 'Cerrar sesión')}</button>
     </div>
   `);
 }
