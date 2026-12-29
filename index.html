@@ -1,0 +1,3674 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ualá 墨西哥版（v3.671.1）全链路交互原型 Demo</title>
+<style>
+  :root {
+    --blue: #3564FD;
+    --blue-deep: #1B78CF;
+    --blue-dark: #1E3A8A;
+    --blue-soft: #EEF3FF;
+    --coral: #FF6766;
+    --pink: #FF7391;
+    --green: #008057;
+    --green-bright: #3CC890;
+    --green-soft: #E8F8F2;
+    --red: #CA2B2B;
+    --red-soft: #FDECEC;
+    --amber: #B45309;
+    --amber-soft: #FFFBEB;
+    --purple: #6D28D9;
+    --purple-soft: #F3EEFF;
+    --ink: #111827;
+    --ink-2: #333333;
+    --muted: #555555;
+    --muted-2: #767676;
+    --line: #E2E2E2;
+    --line-soft: #EEEEEE;
+    --bg: #F5F6FA;
+    --card: #FFFFFF;
+    --shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.06);
+    --shadow-md: 0 10px 28px rgba(17, 24, 39, 0.12);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #EAEEF5;
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Workbench Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 24px;
+    box-shadow: 0 2px 10px rgba(17,24,39,0.04);
+  }
+  .topbar-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-dot {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue) 0%, var(--coral) 100%);
+    color: #fff;
+    font-weight: 800;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(53,100,253,0.28);
+  }
+  .brand-title h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .brand-title p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .demo-pill {
+    background: var(--amber-soft);
+    border: 1px solid #FCD34D;
+    color: #92400E;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+  .seg-lang {
+    display: inline-flex;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .seg-lang button {
+    border: none;
+    background: transparent;
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .seg-lang button.active {
+    background: var(--blue);
+    color: #FFFFFF;
+    box-shadow: 0 2px 6px rgba(53,100,253,0.28);
+  }
+
+  /* Two-Column Workbench Layout */
+  .workbench {
+    max-width: 1440px;
+    margin: 22px auto 40px;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 26px;
+    align-items: start;
+  }
+
+  /* Left Phone Column */
+  .phone-col {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .phone-bezel {
+    width: 406px;
+    height: 860px;
+    background: #0F172A;
+    border-radius: 48px;
+    padding: 8px;
+    box-shadow: 0 26px 60px rgba(15, 23, 42, 0.28), inset 0 0 0 2px #334155;
+    position: relative;
+  }
+  .phone-screen {
+    width: 390px;
+    height: 844px;
+    background: var(--bg);
+    border-radius: 40px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* Simulated Active Call Banner */
+  .in-call-banner {
+    display: none;
+    background: #DC2626;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 16px;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    animation: pulseCall 1.8s infinite;
+  }
+  .in-call-banner.show { display: flex; }
+  @keyframes pulseCall {
+    0%, 100% { background: #DC2626; }
+    50% { background: #B91C1C; }
+  }
+
+  /* Status Bar */
+  .status-bar {
+    height: 40px;
+    padding: 10px 22px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--bg);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .status-bar.dark {
+    background: transparent;
+    color: #FFFFFF;
+  }
+  .notch {
+    width: 112px;
+    height: 24px;
+    background: #0F172A;
+    border-radius: 999px;
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+  }
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  /* App Header inside Phone */
+  .app-nav {
+    height: 50px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(226,226,226,0.55);
+  }
+  .app-nav.white { background: #FFFFFF; }
+  .app-nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .app-nav-btn:hover { background: rgba(0,0,0,0.06); }
+  .app-nav-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: center;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .step-progress {
+    height: 4px;
+    background: #E2E8F0;
+    width: 100%;
+    flex-shrink: 0;
+  }
+  .step-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--coral));
+    transition: width 0.25s ease;
+  }
+
+  /* Scrollable Phone Body */
+  .phone-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 18px 22px;
+    position: relative;
+    scrollbar-width: thin;
+  }
+  .phone-body.no-pad { padding: 0; }
+  .phone-body.fade-in { animation: screenFade 0.14s ease; }
+  @keyframes screenFade {
+    from { opacity: 0.88; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Phone Bottom Action Bar / Nav */
+  .phone-footer {
+    padding: 12px 18px 18px;
+    background: #FFFFFF;
+    border-top: 1px solid var(--line-soft);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bottom-nav {
+    height: 68px;
+    background: #FFFFFF;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 6px 6px 12px;
+    flex-shrink: 0;
+  }
+  .bnav-item {
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: var(--muted-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .bnav-item .ico { font-size: 19px; line-height: 1; }
+  .bnav-item.active { color: var(--blue); }
+
+  /* Phone Typography & Components */
+  .p-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.28;
+    margin: 2px 0 6px;
+  }
+  .p-sub {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 0 0 14px;
+  }
+  .es-hint {
+    display: block;
+    font-size: 11px;
+    color: #64748B;
+    font-weight: 400;
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  .lang-es .zh-only { display: none !important; }
+  .lang-zh .es-only { display: none !important; }
+
+  .u-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line-soft);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 12px;
+  }
+  .u-card.blue-tint { background: var(--blue-soft); border-color: #C7D7FE; }
+  .u-card.green-tint { background: var(--green-soft); border-color: #A7F3D0; }
+  .u-card.red-tint { background: var(--red-soft); border-color: #FECACA; }
+  .u-card.amber-tint { background: var(--amber-soft); border-color: #FDE68A; }
+  .u-card.purple-tint { background: var(--purple-soft); border-color: #DDD6FE; }
+
+  .u-btn {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 999px;
+    border: none;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .u-btn:active { transform: scale(0.98); }
+  .u-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .u-btn.primary { background: var(--blue); color: #FFFFFF; box-shadow: 0 6px 16px rgba(53,100,253,0.24); }
+  .u-btn.secondary { background: #FFFFFF; color: var(--blue); border: 1.5px solid var(--blue); }
+  .u-btn.ghost { background: transparent; color: var(--blue); padding: 9px 12px; font-size: 13px; }
+  .u-btn.danger { background: var(--red); color: #FFFFFF; }
+  .u-btn.coral { background: var(--coral); color: #FFFFFF; }
+  .u-btn.emerald { background: var(--green); color: #FFFFFF; }
+  .u-btn.soft { background: #EEF2FF; color: var(--blue); }
+  .u-btn.sm { padding: 8px 12px; font-size: 12.5px; border-radius: 10px; width: auto; }
+
+  .u-field { margin-bottom: 12px; }
+  .u-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin-bottom: 5px;
+  }
+  .u-input, .u-select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1.5px solid #D1D5DB;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--ink);
+    background: #FFFFFF;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .u-input:focus, .u-select:focus { border-color: var(--blue); }
+  .u-input:disabled { background: #F1F5F9; color: #64748B; }
+  .u-helper { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .u-error { font-size: 12px; color: var(--red); font-weight: 600; margin-top: 5px; }
+
+  .u-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    line-height: 1.45;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+  .u-check input {
+    margin-top: 2px;
+    width: 17px;
+    height: 17px;
+    accent-color: var(--blue);
+    flex-shrink: 0;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 8px 0;
+  }
+  .u-chip {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.5px solid #CBD5E1;
+    background: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .u-chip.active {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+  .u-chip.danger {
+    border-color: #FCA5A5;
+    background: #FEF2F2;
+    color: var(--red);
+  }
+
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px dashed #E5E7EB;
+    font-size: 12.5px;
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-k { color: var(--muted); flex-shrink: 0; }
+  .kv-v { color: var(--ink); font-weight: 700; text-align: right; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge.blue { background: var(--blue-soft); color: var(--blue); }
+  .badge.green { background: var(--green-soft); color: var(--green); }
+  .badge.amber { background: var(--amber-soft); color: var(--amber); }
+  .badge.red { background: var(--red-soft); color: var(--red); }
+  .badge.purple { background: var(--purple-soft); color: var(--purple); }
+  .badge.coral { background: #FFF0F0; color: #C2410C; }
+
+  .rule-list { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 12px; }
+  .rule-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #64748B;
+  }
+  .rule-item.ok { color: var(--green); font-weight: 600; }
+  .rule-item.bad { color: var(--red); font-weight: 600; }
+
+  /* Welcome Splash */
+  .welcome-hero {
+    min-height: 100%;
+    background: linear-gradient(165deg, #2149E8 0%, #3564FD 52%, #FF6766 100%);
+    color: #FFFFFF;
+    padding: 18px 22px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .welcome-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .welcome-country {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.35);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .welcome-card-art {
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 22px;
+    padding: 20px;
+    backdrop-filter: blur(8px);
+    margin: 26px 0 18px;
+  }
+
+  /* Camera View Mock */
+  .cam-box {
+    background: #0F172A;
+    border-radius: 18px;
+    padding: 18px;
+    color: #FFFFFF;
+    text-align: center;
+    position: relative;
+    margin-bottom: 12px;
+    border: 2px solid #334155;
+  }
+  .cam-shield {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(16,185,129,0.22);
+    border: 1px solid rgba(52,211,153,0.5);
+    color: #A7F3D0;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .cam-frame {
+    width: 100%;
+    height: 155px;
+    border: 2.5px dashed #60A5FA;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 18px 0 12px;
+    background: radial-gradient(circle, rgba(53,100,253,0.16), transparent 70%);
+  }
+  .cam-frame.selfie {
+    width: 150px;
+    height: 175px;
+    border-radius: 999px;
+    margin: 18px auto 12px;
+  }
+  .cam-frame.done {
+    border-color: var(--green-bright);
+    background: rgba(60,200,144,0.18);
+  }
+
+  /* Home Screen Components */
+  .home-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .avatar-row { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue), var(--pink));
+    color: #fff;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .balance-card {
+    background: linear-gradient(135deg, #254BF0 0%, #3564FD 60%, #4E7CFF 100%);
+    color: #FFFFFF;
+    border-radius: 20px;
+    padding: 18px;
+    box-shadow: 0 12px 26px rgba(53,100,253,0.28);
+    margin-bottom: 12px;
+  }
+  .bal-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12.5px;
+    color: #DBEAFE;
+  }
+  .bal-amount {
+    font-size: 30px;
+    font-weight: 900;
+    margin: 6px 0 12px;
+    letter-spacing: -0.5px;
+  }
+  .bal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .bal-btn {
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.28);
+    color: #fff;
+    border-radius: 999px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .bal-btn:hover { background: rgba(255,255,255,0.3); }
+  .rate-pill {
+    margin-top: 12px;
+    background: rgba(60,200,144,0.22);
+    border: 1px solid rgba(110,231,183,0.45);
+    border-radius: 10px;
+    padding: 7px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .q-tile {
+    background: #FFFFFF;
+    border: 1px solid var(--line-soft);
+    border-radius: 14px;
+    padding: 11px 6px;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    font-family: inherit;
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .q-tile:hover { border-color: #93C5FD; transform: translateY(-1px); }
+  .q-tile .q-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+  }
+  .q-tile span {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.25;
+  }
+
+  /* Virtual Card Art */
+  .vcard {
+    border-radius: 18px;
+    padding: 16px;
+    color: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 22px rgba(17,24,39,0.18);
+    margin-bottom: 12px;
+  }
+  .vcard.debit { background: linear-gradient(135deg, #1E293B 0%, #334155 100%); }
+  .vcard.tdc { background: linear-gradient(135deg, #1D4ED8 0%, #6D28D9 65%, #EC4899 100%); }
+  .vcard.tcg { background: linear-gradient(135deg, #0F766E 0%, #0D9488 55%, #3564FD 100%); }
+  .vcard.frozen { filter: grayscale(0.85) opacity(0.8); }
+  .vcard-num {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin: 18px 0 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .vcard-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    opacity: 0.92;
+  }
+
+  /* Timeline */
+  .timeline { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; }
+  .tl-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12.5px;
+  }
+  .tl-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #CBD5E1;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    margin-top: 1px;
+    flex-shrink: 0;
+  }
+  .tl-dot.done { background: var(--green); border-color: var(--green); color: #fff; }
+  .tl-dot.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  /* Slider */
+  .u-range {
+    width: 100%;
+    accent-color: var(--blue);
+    margin: 8px 0;
+  }
+
+  /* Modal / Bottom Sheet Overlay inside Phone */
+  .phone-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.56);
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .phone-modal-backdrop.center {
+    align-items: center;
+    padding: 20px;
+  }
+  .phone-sheet {
+    width: 100%;
+    max-height: 88%;
+    overflow-y: auto;
+    background: #FFFFFF;
+    border-radius: 24px 24px 0 0;
+    padding: 18px 18px 24px;
+    box-shadow: 0 -8px 28px rgba(0,0,0,0.2);
+    animation: sheetUp 0.2s ease;
+  }
+  .phone-modal-backdrop.center .phone-sheet {
+    border-radius: 20px;
+    padding: 20px;
+  }
+  @keyframes sheetUp {
+    from { transform: translateY(40px); opacity: 0.7; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #CBD5E1;
+    margin: 0 auto 12px;
+  }
+
+  /* Right PM Workbench Panel */
+  .panel-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .w-card {
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+  }
+  .w-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .w-card-head h2 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .inspector-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .ins-box {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .ins-box .lbl { font-size: 11px; color: #64748B; font-weight: 700; margin-bottom: 3px; }
+  .ins-box .val { font-size: 13px; color: var(--ink); font-weight: 700; line-height: 1.35; }
+  .ins-full {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #334155;
+    margin-top: 8px;
+  }
+
+  /* Shortcut Buttons */
+  .shortcut-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .sc-btn {
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #DCE4F5;
+    background: #F8FAFF;
+    color: var(--ink);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s;
+  }
+  .sc-btn:hover {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    transform: translateY(-1px);
+  }
+  .sc-btn strong { display: block; font-size: 12.5px; margin-bottom: 2px; color: var(--blue-dark); }
+  .sc-btn span { display: block; font-size: 11px; color: #475569; line-height: 1.3; }
+
+  /* Risk Toggle Matrix */
+  .toggles-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 11px;
+  }
+  .toggle-box {
+    background: #F9FAFB;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .toggle-box.danger-box {
+    background: #FFF5F5;
+    border-color: #FECACA;
+  }
+  .toggle-box label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .toggle-box select {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    font-size: 12.5px;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: inherit;
+    outline: none;
+  }
+  .call-switch-btn {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #FCA5A5;
+    background: #FFFFFF;
+    color: #991B1B;
+    font-weight: 700;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .call-switch-btn.on {
+    background: #DC2626;
+    border-color: #DC2626;
+    color: #FFFFFF;
+  }
+
+  /* Log list */
+  .log-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .log-item {
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: #F8FAFC;
+    border-left: 3px solid var(--blue);
+    color: #1E293B;
+    display: flex;
+    gap: 8px;
+  }
+  .log-item.warn { border-left-color: #D97706; background: #FFFBEB; }
+  .log-item.block { border-left-color: #DC2626; background: #FEF2F2; }
+  .log-item.ok { border-left-color: #059669; background: #ECFDF5; }
+  .log-time { color: #64748B; font-variant-numeric: tabular-nums; flex-shrink: 0; font-size: 11px; margin-top: 1px; }
+
+  .toast {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 84px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #FFFFFF;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+    z-index: 55;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+    display: none;
+    pointer-events: none;
+  }
+  .toast.show { display: block; animation: screenFade 0.18s ease; }
+
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 4px solid #DBEAFE;
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    margin: 18px auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .tab-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #E2E8F0;
+    border-radius: 11px;
+    padding: 3px;
+    margin-bottom: 12px;
+  }
+  .tab-bar button {
+    border: none;
+    background: transparent;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #475569;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tab-bar button.active { background: #FFFFFF; color: var(--blue); box-shadow: var(--shadow-sm); }
+
+  .ben-row {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 11px;
+    padding: 10px;
+    margin-bottom: 8px;
+  }
+  .ben-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 0.7fr;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .plan-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line-soft);
+    font-size: 12.5px;
+  }
+  .plan-row:last-child { border-bottom: none; }
+
+  .inline-link {
+    color: var(--blue);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  /* Responsive */
+  @media (max-width: 1020px) {
+    .workbench { grid-template-columns: 1fr; justify-items: center; }
+    .phone-col { position: static; }
+    .panel-col { width: 100%; max-width: 680px; }
+    .shortcut-grid, .toggles-grid, .inspector-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body class="lang-zh">
+
+<!-- TOP WORKBENCH BAR -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-title">
+      <div class="brand-dot">U</div>
+      <div>
+        <h1>Ualá 墨西哥版（v3.671.1）全链路可点击交互原型</h1>
+        <p>覆盖：安装开户与断点续办（0~11 步）· N2→N4 升级 · 信用卡（直通车 / 经典卡 TDC / 担保卡 TCG）· 个人贷款全漏斗</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="demo-pill">演示提示：额度、利率、CAT 与收益率均为示例占位值，实盘由服务端实时下发</span>
+      <div class="seg-lang" role="group" aria-label="显示语言">
+        <button id="langZhBtn" class="active" onclick="setLang('zh')">中文业务对照</button>
+        <button id="langEsBtn" onclick="setLang('es')">纯墨西哥西语 (ES-MX)</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- TWO-COLUMN WORKBENCH -->
+<main class="workbench">
+  <!-- LEFT: REALISTIC PHONE SIMULATOR -->
+  <section class="phone-col">
+    <div class="phone-bezel">
+      <div class="phone-screen" id="phoneScreen">
+        <div class="in-call-banner" id="inCallBanner">
+          <span>📞 正在通话中 · 00:42（防电诈拦截演练）</span>
+          <button onclick="toggleInCall(false)" style="background:rgba(255,255,255,0.22);border:none;color:#fff;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;cursor:pointer;">挂断</button>
+        </div>
+        <div class="status-bar" id="statusBar">
+          <span>9:41</span>
+          <div class="notch"></div>
+          <div class="status-icons"><span>5G</span><span>▮▮▮</span><span>🔋94%</span></div>
+        </div>
+        <div id="phoneChromeTop"></div>
+        <div class="phone-body" id="phoneBody"></div>
+        <div id="phoneChromeBottom"></div>
+        <div id="phoneModalRoot"></div>
+        <div class="toast" id="phoneToast"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: PM REVIEW CONSOLE -->
+  <aside class="panel-col">
+    <!-- Live Business Breakdown -->
+    <div class="w-card">
+      <div class="w-card-head">
+        <h2>📍 当前页面业务拆解卡</h2>
+        <span class="badge blue" id="insBadge">阶段 0 · 第 0~1 步</span>
+      </div>
+      <div class="inspector-grid">
+        <div class="ins-box">
+          <div class="lbl">所属业务漏斗</div>
+          <div class="val" id="insFunnel">—</div>
+        </div>
+        <div class="ins-box">
+          <div class="lbl">当前账号状态</div>
+          <div class="val" id="insAccountStatus">—</div>
+        </div>
+      </div>
+      <div class="ins-full">
+        <strong>业务目标：</strong><span id="insGoal">—</span>
+      </div>
+      <div class="ins-full" style="background:#FFFBEB;border-color:#FDE68A;">
+        <strong>生效门禁 / 校验与断点规则：</strong><span id="insRules">—</span>
+      </div>
+    </div>
+
+    <!-- 8 One-Click Scenario Shortcuts -->
+    <div class="w-card">
+      <div class="w-card-head">
+        <h2>⚡ 一键跳转快捷场景（8 个核心演练）</h2>
+        <button class="u-btn sm soft" onclick="resetAll()">↺ 重置全部数据</button>
+      </div>
+      <div class="shortcut-grid">
+        <button class="sc-btn" onclick="goScenario('start')">
+          <strong>1. 从安装起步（第 0 步）</strong>
+          <span>体验完整新户开户、邮箱验证与密码规则</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('bp_step3')">
+          <strong>2. 断点演示：第 3 步退出重登</strong>
+          <span>验证不可进首页，登录后自动接续第 4 步</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('bp_step10_11')">
+          <strong>3. 断点演示：审核排队 / 未设密拦截</strong>
+          <span>切换第 10 步锁定排队态或第 11 步前强拦截</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('home_no_rfc')">
+          <strong>4. 进入首页（N2 户 · 未补 RFC）</strong>
+          <span>查看顶部补税门禁条，体验先补税再解锁信贷</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('home_ready')">
+          <strong>5. 进入首页（N2 户 · 已补 RFC）</strong>
+          <span>余额 $8,000，可直接申领信用卡或个人贷款</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('cc_path_b')">
+          <strong>6. 直达：存量申领信用卡（TDC/TCG）</strong>
+          <span>体验征信、OTP、预筛分流、担保卡三向挽回与激活</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('loan_flow')">
+          <strong>7. 直达：个人贷款全漏斗</strong>
+          <span>体验通话防电诈拦截、固定额、还款日对齐与放款</span>
+        </button>
+        <button class="sc-btn" onclick="goScenario('n4_flow')">
+          <strong>8. 直达：N2 → N4 完整账户升级</strong>
+          <span>账单地址、3 位受益人占比校验 100%、PEP 申报</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Real-time Risk & Branch Switches -->
+    <div class="w-card">
+      <div class="w-card-head">
+        <h2>🎛️ 实时风控与分支模拟开关</h2>
+        <span style="font-size:11.5px;color:#64748B;">随时切换，即时生效</span>
+      </div>
+      <div class="toggles-grid">
+        <div class="toggle-box danger-box">
+          <label>📞 个人贷款「模拟通话中（防电诈拦截）」</label>
+          <button id="inCallToggleBtn" class="call-switch-btn" onclick="toggleInCall()">
+            <span id="inCallToggleText">当前：非通话状态（点此开启通话拦截）</span>
+          </button>
+        </div>
+        <div class="toggle-box">
+          <label>📍 地理定位权限状态（监管强校验）</label>
+          <select id="cfgGps" onchange="updateCfg('gpsAllowed', this.value === 'allow')">
+            <option value="allow">允许定位（正常通过）</option>
+            <option value="deny">拒绝定位（触发监管硬拦截）</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>开户内嵌预筛命中（路径 A）</label>
+          <select id="cfgEmbOffer" onchange="updateCfg('embeddedOffer', this.value)">
+            <option value="TDC">命中经典信用卡（TDC）</option>
+            <option value="TCG">命中担保信用卡（TCG）</option>
+            <option value="NONE">无卡邀约（仅开存款户）</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>存量申卡预筛结果（路径 B）</label>
+          <select id="cfgPathB" onchange="updateCfg('pathBResult', this.value)">
+            <option value="TDC">通过经典卡（TDC）</option>
+            <option value="TCG">降级推荐担保卡（TCG）</option>
+            <option value="REJECT">预筛拒批</option>
+            <option value="LIMIT_24H">单日超次锁定 24 小时</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>担保卡账户余额演练场景</label>
+          <select id="cfgTcgBal" onchange="applyTcgBalancePreset(this.value)">
+            <option value="8000">余额充足（$8,000）</option>
+            <option value="1200">余额不足（$1,200 · 触发三向挽回）</option>
+            <option value="0">低于最低保证金（$0 · 门槛拦截）</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>个人贷款首页资格态</label>
+          <select id="cfgLoanElig" onchange="updateCfg('loanEligibility', this.value)">
+            <option value="NORMAL">正常可借（$15,000）</option>
+            <option value="FIXED">锁定唯一固定额（$6,000）</option>
+            <option value="NOT_ELIGIBLE">未达标（引导养信用）</option>
+            <option value="OVERDUE">逾期锁定（须先充值结清）</option>
+            <option value="DEVICE_COOLING">换机冷静期（屏蔽试算）</option>
+            <option value="LIMIT_FULL">额度已用尽</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>个人贷款在途状态（还款日对齐）</label>
+          <select id="cfgLoanExisting" onchange="updateCfg('hasExistingLoan', this.value === 'yes')">
+            <option value="no">无在途（可自选还款日）</option>
+            <option value="yes">已有在途（自动对齐每月 15 日）</option>
+          </select>
+        </div>
+        <div class="toggle-box">
+          <label>个人贷款放款渠道</label>
+          <select id="cfgLoanDisburse" onchange="updateCfg('disburseChannel', this.value)">
+            <option value="UALA">本行 Ualá 账户（数分钟秒到）</option>
+            <option value="EXTERNAL">外部本人银行账户（24 工作小时）</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Business Log -->
+    <div class="w-card">
+      <div class="w-card-head">
+        <h2>🧾 实时业务轨迹日志</h2>
+        <button class="u-btn sm ghost" onclick="clearLogs()">清空日志</button>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+// ===================== STATE & CONFIG =====================
+function defaultState() {
+  return {
+    lang: 'zh',
+    screen: 'welcome',
+    history: [],
+    // Breakpoint status: NONE | EMAIL_UNVERIFIED | EMAIL_PASS_ONLY | KYC_IN_PROGRESS | PENDING_REVIEW | PENDING_PIN | ACTIVE
+    regStatus: 'NONE',
+    resumeScreen: 'welcome',
+    emailVerified: false,
+    resendCountdown: 0,
+    emailSent: false,
+    // Config toggles
+    cfg: {
+      inCall: false,
+      gpsAllowed: true,
+      embeddedOffer: 'TDC',
+      pathBResult: 'TCG',
+      loanEligibility: 'NORMAL',
+      hasExistingLoan: false,
+      disburseChannel: 'UALA'
+    },
+    // User profile (pre-populated realistic Mexican sample values)
+    user: {
+      email: 'carlos.mendez@gmail.com',
+      password: 'MxSegura!2026',
+      phone: '5512345678',
+      otp: '482910',
+      idType: 'INE',
+      frontDone: false,
+      backDone: false,
+      selfieDone: false,
+      manualCam: false,
+      curp: 'MEGC920514HDFRLR05',
+      idOcr: '1234567890123',
+      idIssueYear: '2021',
+      idExpiryYear: '2031',
+      firstName: 'Carlos Alberto',
+      lastName1: 'Méndez',
+      lastName2: 'García',
+      noSecondLast: false,
+      nationality: '墨西哥 (México)',
+      occupation: '受薪雇员 / Empleado',
+      sicConsentSignup: true,
+      rfc: 'MEGC920514H82',
+      taxZip: '06600',
+      commercialActivity: '企业员工 / Servicios profesionales',
+      addressStreet: 'Av. Paseo de la Reforma 250',
+      addressColony: 'Juárez, Cuauhtémoc, CDMX',
+      addressZip: '06600',
+      deliverySameIne: true,
+      deliveryAddress: 'Av. Paseo de la Reforma 250, Juárez, CDMX 06600',
+      pin1: '258094',
+      pin2: '258094',
+      biometric: true
+    },
+    // Account
+    accountLevel: 'N2', // N2 | N4
+    balance: 8000,
+    frozenGuarantee: 0,
+    hideBalance: false,
+    rfcCompleted: true,
+    // Path A contract checkboxes
+    contractDepositChecked: true,
+    contractCardChecked: true,
+    // Credit Card state
+    cc: {
+      owned: false,
+      type: null, // 'TDC' | 'TCG'
+      limit: 0,
+      frozenCard: false,
+      revealSensitive: false,
+      physicalActivated: false,
+      trackingStep: 2, // 0 制作中, 1 已揽收, 2 派送中, 3 已送达
+      nip: '4827',
+      sicChecked: false,
+      otp: '739201',
+      tcgChosenLimit: 3000,
+      tcgAddressConfirmed: false,
+      contractChecked: false,
+      shipAddress: 'Av. Paseo de la Reforma 250, Juárez, CDMX 06600'
+    },
+    // N4 Upgrade
+    n4: {
+      step: 0, // 0 intro, 1 gps, 2 address, 3 rfc, 4 beneficiaries, 5 pep/aml, 6 id+contract
+      addressSource: 'INE',
+      billProvider: 'CFE（联邦电力）',
+      beneficiaries: [
+        { name: 'Ana Sofía Méndez', rel: '配偶 / Cónyuge', pct: 60 },
+        { name: 'Mateo Méndez', rel: '子女 / Hijo(a)', pct: 40 }
+      ],
+      pepSelf: 'no',
+      sourceFunds: '工资薪金 / Salario',
+      targetFunds: '日常消费与储蓄',
+      monthlyIncome: '$25,000 - $40,000 MXN',
+      monthlyExpense: '$10,000 - $20,000 MXN',
+      contractChecked: false
+    },
+    // Personal Loan
+    loan: {
+      tab: 'active',
+      sicChecked: false,
+      otp: '615048',
+      otpAttempts: 0,
+      amount: 10000,
+      term: 12,
+      payDay: 15,
+      incomeSource: '',
+      contractChecked: false,
+      fixedDialogSeen: false,
+      alignDialogSeen: false,
+      activeLoans: [],
+      closedLoans: [
+        { id: 'LN-2025-019', amount: 5000, term: 6, monthly: 985, status: '已结清', date: '2025-11-15' }
+      ],
+      lastDisbursed: null
+    },
+    pendingTab: 0,
+    logs: []
+  };
+}
+
+let S = defaultState();
+let modalHtml = null;
+let modalCenter = false;
+let toastTimer = null;
+let resendTimer = null;
+let pendingRotateTimer = null;
+
+// ===================== HELPERS =====================
+function fmtMoney(n) {
+  return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtInt(n) {
+  return '$' + Math.round(Number(n || 0)).toLocaleString('en-US');
+}
+function bi(zh, es) {
+  return `<span class="zh-only">${zh}<span class="es-hint">${es}</span></span><span class="es-only">${es}</span>`;
+}
+function biInline(zh, es) {
+  return `<span class="zh-only">${zh}</span><span class="es-only">${es}</span>`;
+}
+function nowStr() {
+  const d = new Date();
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2,'0')).join(':');
+}
+function addLog(msg, level = 'info') {
+  S.logs.unshift({ t: nowStr(), msg, level });
+  if (S.logs.length > 60) S.logs.pop();
+  renderLogs();
+}
+function clearLogs() {
+  S.logs = [];
+  renderLogs();
+}
+function renderLogs() {
+  const el = document.getElementById('logList');
+  if (!el) return;
+  if (S.logs.length === 0) {
+    el.innerHTML = `<div style="font-size:12px;color:#94A3B8;text-align:center;padding:12px;">暂无操作记录，请在左侧手机中点击体验。</div>`;
+    return;
+  }
+  el.innerHTML = S.logs.map(l =>
+    `<div class="log-item ${l.level}"><span class="log-time">${l.t}</span><span>${l.msg}</span></div>`
+  ).join('');
+}
+function showToast(msg) {
+  const el = document.getElementById('phoneToast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+}
+function hideToast() {
+  clearTimeout(toastTimer);
+  const el = document.getElementById('phoneToast');
+  if (el) el.classList.remove('show');
+}
+function openModal(html, center = false) {
+  modalHtml = html;
+  modalCenter = center;
+  renderModal();
+}
+function closeModal() {
+  modalHtml = null;
+  renderModal();
+}
+function renderModal() {
+  const root = document.getElementById('phoneModalRoot');
+  if (!modalHtml) {
+    root.innerHTML = '';
+    return;
+  }
+  root.innerHTML = `<div class="phone-modal-backdrop ${modalCenter ? 'center' : ''}" onclick="if(event.target===this) closeModal()">
+    <div class="phone-sheet">${modalCenter ? '' : '<div class="sheet-handle"></div>'}${modalHtml}</div>
+  </div>`;
+}
+function setLang(lang) {
+  S.lang = lang;
+  document.body.className = lang === 'es' ? 'lang-es' : 'lang-zh';
+  document.getElementById('langZhBtn').classList.toggle('active', lang === 'zh');
+  document.getElementById('langEsBtn').classList.toggle('active', lang === 'es');
+  render();
+}
+function updateCfg(key, val) {
+  S.cfg[key] = val;
+  const labels = {
+    gpsAllowed: val ? '已切换：允许地理定位' : '已切换：拒绝地理定位（后续触发监管硬拦截）',
+    embeddedOffer: `已切换：开户内嵌预筛 = ${val === 'TDC' ? '经典卡 TDC' : val === 'TCG' ? '担保卡 TCG' : '无卡邀约'}`,
+    pathBResult: `已切换：存量申卡预筛 = ${{TDC:'通过经典卡',TCG:'降级担保卡',REJECT:'预筛拒批',LIMIT_24H:'单日超次锁24h'}[val]}`,
+    loanEligibility: `已切换：贷款首页资格态 = ${val}`,
+    hasExistingLoan: val ? '已切换：模拟已有在途贷款（还款日自动对齐 15 日）' : '已切换：无在途贷款（可自选还款日）',
+    disburseChannel: val === 'UALA' ? '已切换：放款至本行账户（秒到）' : '已切换：放款至外部本人银行账户（24 工作小时）'
+  };
+  addLog(labels[key] || `开关更新：${key}`, key === 'gpsAllowed' && !val ? 'warn' : 'info');
+  if (key === 'loanEligibility' && val === 'FIXED') S.loan.fixedDialogSeen = false;
+  if (key === 'hasExistingLoan' && val) S.loan.alignDialogSeen = false;
+  render();
+}
+function toggleInCall(force) {
+  const next = typeof force === 'boolean' ? force : !S.cfg.inCall;
+  S.cfg.inCall = next;
+  syncRightPanelControls();
+  document.getElementById('inCallBanner').classList.toggle('show', next);
+  addLog(next ? '📞 已开启「通话中」模拟：贷款入口与签约将触发双节点防电诈硬拦截！' : '已挂断模拟通话，贷款通道恢复正常。', next ? 'block' : 'ok');
+  render();
+}
+function applyTcgBalancePreset(val) {
+  S.balance = Number(val);
+  addLog(`已调整账户可用余额为 ${fmtMoney(S.balance)}（用于演练担保卡余额不足三向挽回）`, 'info');
+  render();
+}
+function syncRightPanelControls() {
+  const inBtn = document.getElementById('inCallToggleBtn');
+  const inTxt = document.getElementById('inCallToggleText');
+  if (inBtn) {
+    inBtn.classList.toggle('on', S.cfg.inCall);
+    inTxt.textContent = S.cfg.inCall ? '当前：通话中 🔴（贷款硬拦截生效！）' : '当前：非通话状态（点此开启通话拦截）';
+  }
+  const map = {
+    cfgGps: S.cfg.gpsAllowed ? 'allow' : 'deny',
+    cfgEmbOffer: S.cfg.embeddedOffer,
+    cfgPathB: S.cfg.pathBResult,
+    cfgLoanElig: S.cfg.loanEligibility,
+    cfgLoanExisting: S.cfg.hasExistingLoan ? 'yes' : 'no',
+    cfgLoanDisburse: S.cfg.disburseChannel
+  };
+  Object.entries(map).forEach(([id, v]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v;
+  });
+  const tcgBal = document.getElementById('cfgTcgBal');
+  if (tcgBal && ['8000', '1200', '0'].includes(String(S.balance))) {
+    tcgBal.value = String(S.balance);
+  }
+  document.getElementById('inCallBanner').classList.toggle('show', S.cfg.inCall);
+}
+
+function go(screen, pushHist = true) {
+  closeModal();
+  hideToast();
+  if (pushHist && S.screen !== screen) S.history.push(S.screen);
+  S.screen = screen;
+  clearInterval(pendingRotateTimer);
+  // Save breakpoint when in Steps 4–9
+  if (['signup_phone','signup_id_selfie','signup_curp','signup_profile_sic','signup_tax_address','signup_preoffer','signup_contract'].includes(screen)) {
+    S.regStatus = 'KYC_IN_PROGRESS';
+    S.resumeScreen = screen;
+  }
+  if (screen === 'signup_pending_locked') {
+    S.regStatus = 'PENDING_REVIEW';
+    S.resumeScreen = 'signup_pending_locked';
+  }
+  if (screen === 'signup_security_pin') {
+    S.regStatus = 'PENDING_PIN';
+    S.resumeScreen = 'signup_security_pin';
+  }
+  if (screen === 'signup_pending_locked' || screen === 'signup_device_pending') {
+    pendingRotateTimer = setInterval(() => {
+      S.pendingTab = (S.pendingTab + 1) % 4;
+      if (S.screen === 'signup_pending_locked' || S.screen === 'signup_device_pending') {
+        const el = document.getElementById('pendingRotateMsg');
+        if (el) el.innerHTML = getPendingRotateHtml();
+      }
+    }, 2600);
+  }
+  render();
+  const body = document.getElementById('phoneBody');
+  body.scrollTop = 0;
+  body.classList.remove('fade-in');
+  void body.offsetWidth;
+  body.classList.add('fade-in');
+}
+function goBack() {
+  // Steps 4–8 show authentic exit warning modal
+  if (['signup_phone','signup_id_selfie','signup_curp','signup_profile_sic','signup_tax_address'].includes(S.screen)) {
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">${biInline('已输入的信息无法更改', 'Los datos que ingresaste no pueden cambiarse')}</h3>
+      <p class="p-sub">${biInline('你可以继续完成注册，或先关闭应用（后台已保留当前进度，下次登录后将直接接续此步）。', 'Puedes seguir con el registro o cerrar la aplicación.')}</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="u-btn primary" onclick="closeModal()">${biInline('继续完成注册', 'Continuar el registro')}</button>
+        <button class="u-btn secondary" onclick="simulateExitAtBreakpoint('${S.screen}', 'KYC_IN_PROGRESS', '已在实名途中退出，后台已留存断点')">${biInline('关闭应用并保留断点', 'Cerrar Ualá')}</button>
+      </div>
+    `, true);
+    return;
+  }
+  if (S.screen === 'signup_email_verify') {
+    go('signup_email', false);
+    return;
+  }
+  if (S.screen === 'n4_upgrade' && S.n4.step > 0) {
+    S.n4.step -= 1;
+    render();
+    return;
+  }
+  if (S.history.length > 0) {
+    const prev = S.history.pop();
+    go(prev, false);
+  } else {
+    go(S.regStatus === 'ACTIVE' ? 'home' : 'welcome', false);
+  }
+}
+
+function simulateExitAtBreakpoint(resumeScreen, status, logMsg) {
+  closeModal();
+  S.regStatus = status;
+  S.resumeScreen = resumeScreen;
+  addLog(`🚪 ${logMsg}（点击欢迎页「登录」即可测试拦截与续办）`, 'warn');
+  go('welcome', false);
+  showToast('已模拟退出 App，点「登录」验证断点拦截');
+}
+
+function handleLoginFromWelcome() {
+  if (S.regStatus === 'NONE') {
+    showToast('当前尚无注册记录，请先点「创建账户」或用右侧快捷场景演练');
+    addLog('尝试登录：尚未注册，引导先创建账户', 'warn');
+    return;
+  }
+  if (S.regStatus === 'EMAIL_UNVERIFIED') {
+    addLog('⛔ 登录拦截：邮箱尚未验证，禁止进入首页，跳回邮箱验证等待页', 'block');
+    go('signup_email_verify', false);
+    showToast('邮箱尚未完成验证，无法进入首页');
+    return;
+  }
+  if (S.regStatus === 'EMAIL_PASS_ONLY') {
+    addLog('🔄 断点续办生效：已建好邮箱密码但未开户，禁止进首页，直接接续第 4 步（手机号验证）！', 'warn');
+    go('signup_phone', false);
+    showToast('检测到未完成开户，已接续第 4 步');
+    return;
+  }
+  if (S.regStatus === 'KYC_IN_PROGRESS') {
+    addLog(`🔄 断点续办生效：后台识别到已填字段清单，直接跳回中断步骤继续补资料（不可进首页）`, 'warn');
+    go(S.resumeScreen, false);
+    showToast('已按后台进度接续未完成步骤');
+    return;
+  }
+  if (S.regStatus === 'PENDING_REVIEW') {
+    addLog('🔒 状态拦截：开户已签约正处于后台审核排队，锁定在审核等待页，禁止进首页', 'block');
+    go('signup_pending_locked', false);
+    return;
+  }
+  if (S.regStatus === 'PENDING_PIN') {
+    addLog('🔐 最后一道门禁拦截：银行户已生成但未设应用安全密码，强制拦截补设密码！', 'block');
+    go('signup_security_pin', false);
+    showToast('须先设置安全密码才可进入首页');
+    return;
+  }
+  addLog('✅ 登录成功，进入 Ualá 墨西哥首页', 'ok');
+  go('home', false);
+}
+
+// ===================== METADATA INSPECTOR =====================
+const SCREEN_META = {
+  welcome: ['阶段 0 · 第 0~1 步', '公共前置开户底座', '引导墨西哥新客创建账户或登录', '无断点时点「登录」提示先注册；存在未完成开户断点时点「登录」绝不放行进首页，而是按后台状态分流。'],
+  signup_email: ['阶段 0 · 第 2 步', '公共前置开户底座', '录入邮箱并同意隐私声明、条款与地理定位须知', '校验邮箱格式、防重复注册；三项合规须知须勾选确认。'],
+  signup_email_verify: ['阶段 0 · 第 2 步（等待）', '公共前置开户底座', '等待用户点击邮件验证链接确认邮箱归属', '未验证邮箱直接点「我已验证」将被拦截；点击「更换邮箱」弹出警告并清空前面进度重填。'],
+  signup_password: ['阶段 0 · 第 3 步', '公共前置开户底座', '设置高强度登录密码', '≥8位、含大写/数字/符号；禁空格、连号、连续字母、重复字符及品牌词。⚠️ 做完仅建好登录凭据，并未完成开户！'],
+  signup_phone: ['阶段 0 · 第 4 步', '公共前置开户底座', '录入 10 位墨西哥手机号并完成短信/语音验证码核验', '在墨西哥站同步承担开户协议与 SIC 征信查询知情确认；收不到短信可走 800-2888-222 语音兜底（1→3→5）。退出触发不可改警示。'],
+  signup_id_selfie: ['阶段 0 · 第 5 步', '公共前置开户底座', '官方证件正反面拍摄（INE/居留卡）与人脸活体自拍', '全程启用防截屏与防悬浮窗保护；支持切换手动拍摄；中途退出不留半成品照片。'],
+  signup_curp: ['阶段 0 · 第 6 步', '公共前置开户底座', '核验 18 位居民人口号（CURP）与证件号/有效期', '三道硬拦截：未满 18 周岁、证件过期、CURP 已关联账户重复开户；提供官方查询指引。'],
+  signup_profile_sic: ['阶段 0 · 第 7 步', '公共前置开户底座', '补齐姓名/国籍/职业并勾选 SIC 征信机构查询授权', '可勾选「无第二姓氏」；征信授权是触发后续开户内嵌信用卡实时预筛的关键前提。'],
+  signup_tax_address: ['阶段 0 · 第 8 步', '公共前置开户底座', '录入 13 位 RFC 税务资料、法定住址、免费寄卡地址与定位', '明确提示提供税务资料方可解锁存款收益与信贷；可一键勾选「寄卡地址与 INE 一致」；拒定位将拦截。'],
+  signup_preoffer: ['路径 A · A1~A2', '信用卡开户内嵌直通车', '实时预筛后展示经典卡 TDC / 担保卡 TCG 预授信与正式报价', '注明为预审批，须完成后续合同签署与后台身份复核后方可生效。'],
+  signup_contract: ['阶段 0 · 第 9 步 / 路径 A3', '开户签约 + 信用卡合签', '同屏展示并签署《存款账户合同》与《信用卡合同》', '若取消勾选信用卡直接继续，立即弹出挽留确认框；存款账户合同为必签项。'],
+  signup_device_pending: ['阶段 0 · 第 10 步', '公共前置开户底座', '手机设备安全绑定与后台合规核验建户', '正式汇总资料创建银行账户；支持模拟进入后台排队审核锁定态（重登仍停在等待页）。'],
+  signup_pending_locked: ['阶段 0 · 第 10 步（锁定态）', '后台审核队列', '停留在「墨西哥开户审核等待页」等待结果', '完全脱离填表态，任何资料均不可编辑；再次登录仍强制停在此页，禁止进首页。'],
+  signup_security_pin: ['阶段 0 · 第 11 步（最后门禁）', '公共前置开户底座', '设置 6 位应用安全密码并可选开启生物识别', '若在银行户已建好但未设密时强退，下次登录仍强制拦截先补设密码，完成后才准进首页！'],
+  home: ['已成户 · App 首页', 'N2/N4 银行业务总入口', '展示可用余额、CLABE/转账、收益卡片、卡片与信贷入口', '未补全 RFC 时顶部常驻补税门禁条；已完成开户或办卡后实时联动余额、卡片与在途贷款。'],
+  tax_rfc: ['前置增强门禁 ①', '税务资料（RFC）补全', '录入 13 位完整 RFC、5 位税务邮编与商业活动', '墨西哥监管明示：补全税务资料方可解锁「个人贷款」与高息账户收益。'],
+  n4_upgrade: ['前置增强门禁 ②', 'N2 → N4 完整账户升级', '升级解除 3,000 UDIS 月入账上限并解锁更高授信额度', '含定位、账单/INE 住址证明、RFC、最多 3 位受益人（占比合计须=100%）、PEP 申报、资金来源与二次活体。'],
+  cc_sic: ['路径 B · B1', '存量主动申领信用卡', '勾选授权查询墨西哥征信机构（SIC）', '未勾选授权无法进入短信核验与额度预筛。'],
+  cc_otp: ['路径 B · B2', '存量主动申领信用卡', '向注册手机下发并校验动态短信验证码', '确认本人申卡意愿，支持倒计时重发。'],
+  cc_prefilter: ['路径 B · B3', '存量主动申领信用卡', '实时评估客户画像与征信资质并分流', '经典卡通过→TDC；未过但命中→自动降级担保卡 TCG；可模拟直接拒批或单日超次锁 24 小时。'],
+  tdc_offer: ['路径 B · B4（经典卡）', '经典无抵押信用卡 TDC', '展示核定额度、免年费、免息分期（MSI）权益', '引导「今天即可先用虚拟卡消费」，消除等待实体卡流失。'],
+  tdc_address: ['路径 B · B5（经典卡）', '经典无抵押信用卡 TDC', '核对并确认实体信用卡邮寄地址', '支持在线编辑收卡地址。'],
+  tdc_location: ['路径 B · B6（经典卡）', '经典无抵押信用卡 TDC', '监管强制地理定位权限校验', '拒绝定位将触发硬阻断，无法进入合同签署。'],
+  tdc_contract: ['路径 B · B7（经典卡）', '经典无抵押信用卡 TDC', '披露额度/无年费/固定利率/不含IVA的CAT/账单与还款日并电子签', '含周日/节假日顺延说明；后台调用安全令牌电子签章。'],
+  tcg_onboarding: ['路径 B · G1（担保卡）', '担保信用卡 TCG（降级承接）', '介绍自选额度、冻结保证金计息及 6 个月退还毕业权益', '若可用余额低于最低保证金门槛（$500），先拦截引导充值。'],
+  tcg_min_balance: ['路径 B · G1（门槛拦截）', '担保信用卡 TCG', '余额不足最低保证金门槛拦截页', '指引客户通过 CLABE 转账或现金充值后再从首页续办。'],
+  tcg_limit: ['路径 B · G2（担保卡）', '担保信用卡 TCG', '自主设定信用额度（即等额冻结保证金金额）', '提示额度确定后不可修改；若所选额度高于余额，立即触发三向挽回（充值 / 降额 / 稍后）。'],
+  tcg_insufficient: ['路径 B · G2（三向挽回）', '担保信用卡 TCG', '余额不足挽回页（防直接流失）', '提供：① 立即充值模拟到账 +$5,000 ② 返回调低额度 ③ 稍后再办。'],
+  tcg_user_data: ['路径 B · G4（担保卡）', '担保信用卡 TCG', '核对合同个人身份信息与证件住址', '必须勾选「确认我的住址与官方证件一致」方可继续。'],
+  tcg_summary: ['路径 B · G5（担保卡）', '担保信用卡 TCG', '三大区块完整摘要 + 定位校验 + 安全令牌签约', '同屏披露：额度/保证金、逾期固定利率/CAT、保证金年化收益率与名义/实际 GAT。'],
+  cc_reject: ['路径 B · 异常分支', '存量主动申领信用卡', '预筛拒批或单日超次锁定 24 小时反馈页', '明确风控原因与重试窗口，引导返回首页。'],
+  cc_success: ['路径 B · B8 / G6', '信用卡交付闭环', '发卡成功页：即刻前往虚拟信用卡', '不等实体卡邮寄，立即解锁线上消费与钱包绑定。'],
+  cc_dashboard: ['用卡闭环 · 卡片中心', '信用卡管理与激活', '虚拟卡敏感信息、冻结、实体卡物流、激活与毕业退保证金', '支持扫二维码或输入 8 位数字码激活实体卡、查看/修改 4 位 NIP（24h 内合作 ATM 同步）；担保卡支持 6 个月毕业退还保证金。'],
+  loan_in_call_block: ['个人贷款 · 双节点硬拦截', '防电信诈骗硬阻断', '检测到正在手机通话中，禁止进入贷款或签署合同', 'Ualá 墨西哥专属反诈规则：入口与签约两个节点均实时校验通话状态。'],
+  loan_home: ['个人贷款 · L1', 'Préstamos Personales', '展示可借额度、试算入口与「在途 / 已结清」账单标签', '覆盖 5 类阻断/引导态：未达标养信用、逾期锁定去充值、换机冷静期、额度满、正常或固定额。'],
+  loan_sic: ['个人贷款 · L2', 'Préstamos Personales', '勾选授权查询墨西哥征信机构（SIC）', '未勾选授权硬阻断，无法进入短信验证与试算。'],
+  loan_otp: ['个人贷款 · L3', 'Préstamos Personales', '下发并核验短信动态验证码（NIP）', '确认本人申贷意愿；单日超次将触发锁定阻断。'],
+  loan_location: ['个人贷款 · L4', 'Préstamos Personales', '监管强制地理定位权限校验', '拒绝定位或抓取失败硬阻断，无法进入试算器。'],
+  loan_simulator: ['个人贷款 · L5~L6', 'Préstamos Personales', '贷款试算器：设定金额、分期期数与每月还款日', '支持「锁定唯一固定额」弹窗；名下有在途贷款时自动锁定对齐既有还款日（每月 15 日）防漏还。'],
+  loan_plan: ['个人贷款 · L7', 'Préstamos Personales', '逐期还款计划表核对', '列出第 1~N 期月供、到期日及总还款额；合规提示首期天数差异说明。'],
+  loan_summary: ['个人贷款 · L8', 'Préstamos Personales', '贷款定价与总成本摘要核对', '集中展示本金、期数、扣款日、固定利率、不含 IVA 的 CAT、IVA 与总还款额。'],
+  loan_contract: ['个人贷款 · L9~L10', 'Préstamos Personales', '申报收入来源、核对住址、签合同与账户自动代扣授权', '未选收入来源或未勾选合同硬阻断；点击「申请贷款」瞬间二次检测通话防电诈拦截！'],
+  loan_result: ['个人贷款 · L11', 'Préstamos Personales', '放款完成与到账时效反馈', '本行 Ualá 账户数分钟秒到并实时增加可用余额；外部本人银行账户为 24 工作小时内入账。']
+};
+
+function updateInspector() {
+  const m = SCREEN_META[S.screen] || ['演示页', 'Ualá 墨西哥', '交互预览', '—'];
+  document.getElementById('insBadge').textContent = m[0];
+  document.getElementById('insFunnel').textContent = m[1];
+  document.getElementById('insGoal').textContent = m[2];
+  document.getElementById('insRules').textContent = m[3];
+  const stMap = {
+    NONE: '未注册访客',
+    EMAIL_UNVERIFIED: '邮箱未验证（脆弱断点）',
+    EMAIL_PASS_ONLY: '仅邮箱密码（未开户 · 不可进首页）',
+    KYC_IN_PROGRESS: '实名资料补充中（后台留存断点）',
+    PENDING_REVIEW: '后台合规审核排队（锁定）',
+    PENDING_PIN: '已开户但未设安全码（首页拦截）',
+    ACTIVE: `${S.accountLevel} 账户已激活 · 余额 ${fmtMoney(S.balance)}`
+  };
+  document.getElementById('insAccountStatus').textContent = (S.regStatus === 'EMAIL_UNVERIFIED' && S.emailVerified) ? '邮箱已验证（待设置登录密码）' : (stMap[S.regStatus] || S.regStatus);
+}
+
+// ===================== LOAN MATH HELPERS =====================
+function calcLoan(amount, term) {
+  const annualRate = 0.68; // illustrative placeholder
+  const monthlyRate = annualRate / 12;
+  const rWithIva = monthlyRate * 1.16;
+  const pmt = amount * (rWithIva * Math.pow(1 + rWithIva, term)) / (Math.pow(1 + rWithIva, term) - 1);
+  const totalPay = pmt * term;
+  const totalInterestAndIva = totalPay - amount;
+  const totalInterest = totalInterestAndIva / 1.16;
+  const totalIva = totalInterestAndIva - totalInterest;
+  const cat = ((Math.pow(1 + annualRate / 12, 12) - 1) * 100);
+  return {
+    pmt: Math.round(pmt * 100) / 100,
+    totalPay: Math.round(totalPay * 100) / 100,
+    totalInterest: Math.round(totalInterest * 100) / 100,
+    totalIva: Math.round(totalIva * 100) / 100,
+    annualRatePct: (annualRate * 100).toFixed(2) + '%',
+    catPct: cat.toFixed(1) + '%'
+  };
+}
+
+function getPendingRotateHtml() {
+  const msgs = [
+    ['正在核验你的身份与资料', 'Estamos validando tus datos'],
+    ['即将开启每日账户生息收益', 'Pronto verás crecer tu dinero todos los días'],
+    ['有机会享免年费信用卡与免息分期', 'Podrás disfrutar de una Tarjeta de crédito sin anualidad'],
+    ['在一个应用内掌管你的全部资金', 'Con Ualá manejas tu dinero desde un solo lugar']
+  ];
+  const m = msgs[S.pendingTab];
+  return bi(m[0], m[1]);
+}
+
+// ===================== SHORTCUT SCENARIOS =====================
+function goScenario(id) {
+  closeModal();
+  if (id === 'start') {
+    S = defaultState();
+    S.rfcCompleted = false;
+    setLang(document.getElementById('langEsBtn').classList.contains('active') ? 'es' : 'zh');
+    addLog('场景 1：已重置为全新安装启动状态（第 0 步）', 'info');
+    syncRightPanelControls();
+    go('welcome', false);
+  } else if (id === 'bp_step3') {
+    S.regStatus = 'EMAIL_PASS_ONLY';
+    S.emailVerified = true;
+    S.resumeScreen = 'signup_phone';
+    addLog('场景 2：已预设「停在第 3 步退出」断点，点击手机内「登录」可验证拦截并接续第 4 步！', 'warn');
+    syncRightPanelControls();
+    go('welcome', false);
+    showToast('已模拟第 3 步退出，点「登录」验证断点');
+  } else if (id === 'bp_step10_11') {
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">选择要演练的开户后段断点</h3>
+      <p class="p-sub">点击后将把账号切换为对应状态并退回登录页，再点手机内「登录」即可体验强拦截。</p>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="u-btn primary" onclick="closeModal();S.regStatus='PENDING_REVIEW';S.resumeScreen='signup_pending_locked';addLog('场景 3A：预设第 10 步后台审核排队态','warn');go('welcome',false);showToast('点「登录」验证审核排队锁定');">演练 A：第 10 步审核排队（重登锁定等待页）</button>
+        <button class="u-btn coral" onclick="closeModal();S.regStatus='PENDING_PIN';S.resumeScreen='signup_security_pin';addLog('场景 3B：预设第 11 步前「已建户未设安全码」','warn');go('welcome',false);showToast('点「登录」验证未设密拦截首页');">演练 B：第 11 步未设安全码（强拦禁止进首页）</button>
+      </div>
+    `, true);
+  } else if (id === 'home_no_rfc') {
+    S.regStatus = 'ACTIVE';
+    S.accountLevel = 'N2';
+    S.rfcCompleted = false;
+    S.balance = 8000;
+    addLog('场景 4：已进入 N2 首页（未补全 RFC），顶部显示补税解锁信贷提示条', 'info');
+    syncRightPanelControls();
+    go('home', false);
+  } else if (id === 'home_ready') {
+    S.regStatus = 'ACTIVE';
+    S.accountLevel = 'N2';
+    S.rfcCompleted = true;
+    S.balance = 8000;
+    addLog('场景 5：已进入 N2 首页（已补 RFC，余额 $8,000），可立即申卡或申贷', 'ok');
+    syncRightPanelControls();
+    go('home', false);
+  } else if (id === 'cc_path_b') {
+    S.regStatus = 'ACTIVE';
+    S.rfcCompleted = true;
+    S.cc.sicChecked = false;
+    addLog('场景 6：直达存量申领信用卡路径 B（可在右侧切换经典卡/担保卡/拒批/超次）', 'info');
+    syncRightPanelControls();
+    go('cc_sic', false);
+  } else if (id === 'loan_flow') {
+    S.regStatus = 'ACTIVE';
+    S.rfcCompleted = true;
+    addLog('场景 7：直达个人贷款入口（如已开启右侧「模拟通话中」，将立即触发防电诈硬拦截）', 'info');
+    syncRightPanelControls();
+    enterLoansEntry();
+  } else if (id === 'n4_flow') {
+    S.regStatus = 'ACTIVE';
+    S.accountLevel = 'N2';
+    S.n4.step = 0;
+    addLog('场景 8：直达 N2 → N4 完整账户升级流程', 'info');
+    syncRightPanelControls();
+    go('n4_upgrade', false);
+  }
+}
+
+function resetAll() {
+  const lang = S.lang;
+  S = defaultState();
+  S.lang = lang;
+  document.getElementById('cfgTcgBal').value = '8000';
+  syncRightPanelControls();
+  addLog('已重置全部演示数据与状态', 'info');
+  go('welcome', false);
+}
+
+// ===================== CHROME RENDERING =====================
+function renderChrome() {
+  const sb = document.getElementById('statusBar');
+  const top = document.getElementById('phoneChromeTop');
+  const bot = document.getElementById('phoneChromeBottom');
+  const body = document.getElementById('phoneBody');
+
+  sb.className = S.screen === 'welcome' ? 'status-bar dark' : 'status-bar';
+  if (S.screen === 'welcome') sb.style.background = '#2149E8';
+  else sb.style.background = '#F5F6FA';
+
+  body.className = (S.screen === 'welcome') ? 'phone-body no-pad' : 'phone-body';
+
+  // Progress bar for signup screens
+  const signupSteps = {
+    signup_email: 18, signup_email_verify: 24, signup_password: 30,
+    signup_phone: 42, signup_id_selfie: 54, signup_curp: 64,
+    signup_profile_sic: 72, signup_tax_address: 82, signup_preoffer: 88,
+    signup_contract: 92, signup_device_pending: 96, signup_pending_locked: 96, signup_security_pin: 99
+  };
+
+  const titles = {
+    signup_email: biInline('注册 · 邮箱与授权', 'Crear cuenta'),
+    signup_email_verify: biInline('验证邮箱', 'Valida tu email'),
+    signup_password: biInline('设置登录密码', 'Crea tu contraseña'),
+    signup_phone: biInline('验证手机号', 'Verifica tu celular'),
+    signup_id_selfie: biInline('证件与活体核验', 'Identificación'),
+    signup_curp: biInline('核验 CURP 信息', 'Datos de tu ID'),
+    signup_profile_sic: biInline('个人资料与征信授权', 'Tus datos y SIC'),
+    signup_tax_address: biInline('税务资料与地址', 'Datos fiscales y domicilio'),
+    signup_preoffer: biInline('预授信邀约', 'Tu preoferta'),
+    signup_contract: biInline('核对与签署合同', 'Firma de contratos'),
+    signup_device_pending: biInline('设备绑定与建户', 'Validación'),
+    signup_pending_locked: biInline('审核等待中', 'Revisión en curso'),
+    signup_security_pin: biInline('设置安全密码', 'Clave de seguridad'),
+    tax_rfc: biInline('完善税务资料', 'Datos fiscales (RFC)'),
+    n4_upgrade: biInline('升级 N4 完整账户', 'Mejorar a Nivel 4'),
+    cc_sic: biInline('信用卡 · 征信授权', 'Tarjeta de crédito'),
+    cc_otp: biInline('信用卡 · 短信验证', 'Tarjeta de crédito'),
+    cc_prefilter: biInline('正在评估资质', 'Evaluando tu perfil'),
+    tdc_offer: biInline('经典信用卡报价', 'Tu tarjeta clásica'),
+    tdc_address: biInline('确认寄卡地址', 'Dirección de envío'),
+    tdc_location: biInline('监管定位校验', 'Validar ubicación'),
+    tdc_contract: biInline('信用卡合同签署', 'Contrato'),
+    tcg_onboarding: biInline('担保信用卡', 'Tarjeta garantizada'),
+    tcg_min_balance: biInline('补充保证金', 'Agrega dinero'),
+    tcg_limit: biInline('自选信用额度', 'Define tu límite'),
+    tcg_insufficient: biInline('余额不足', 'Saldo insuficiente'),
+    tcg_user_data: biInline('核对个人信息', 'Confirma tus datos'),
+    tcg_summary: biInline('摘要与合同签署', 'Revisa y firma'),
+    cc_reject: biInline('申卡结果', 'Tarjeta de crédito'),
+    cc_success: biInline('申卡成功', '¡Listo!'),
+    cc_dashboard: biInline('我的信用卡', 'Mis tarjetas'),
+    loan_in_call_block: biInline('安全提醒', 'Seguridad'),
+    loan_home: biInline('个人贷款', 'Préstamos'),
+    loan_sic: biInline('征信查询授权', 'Préstamo personal'),
+    loan_otp: biInline('短信验证码', 'Préstamo personal'),
+    loan_location: biInline('定位权限校验', 'Préstamos'),
+    loan_simulator: biInline('贷款试算器', 'Préstamos'),
+    loan_plan: biInline('逐期还款计划', 'Plan de pago'),
+    loan_summary: biInline('贷款详情摘要', 'Revisa el detalle'),
+    loan_contract: biInline('确认资料与签约', 'Firma del contrato'),
+    loan_result: biInline('放款结果', 'Préstamos')
+  };
+
+  if (S.screen === 'welcome' || S.screen === 'home') {
+    top.innerHTML = '';
+  } else {
+    const pct = signupSteps[S.screen];
+    top.innerHTML = `
+      <div class="app-nav ${S.screen.startsWith('loan_') || S.screen.startsWith('cc_') || S.screen.startsWith('tdc_') || S.screen.startsWith('tcg_') ? 'white' : ''}">
+        <button class="app-nav-btn" onclick="goBack()" title="返回">‹</button>
+        <div class="app-nav-title">${titles[S.screen] || 'Ualá México'}</div>
+        <button class="app-nav-btn" style="font-size:13px;color:#64748B;" onclick="if(S.regStatus==='ACTIVE') go('home',false)" title="回首页">${S.regStatus==='ACTIVE'?'⌂':''}</button>
+      </div>
+      ${pct ? `<div class="step-progress"><div class="step-progress-bar" style="width:${pct}%"></div></div>` : ''}
+    `;
+  }
+
+  // Bottom Nav for Home / Card Dashboard / Loan Home
+  const showBottomNav = ['home', 'cc_dashboard', 'loan_home'].includes(S.screen);
+  if (showBottomNav) {
+    bot.innerHTML = `
+      <nav class="bottom-nav">
+        <button class="bnav-item ${S.screen==='home'?'active':''}" onclick="go('home',false)">
+          <span class="ico">🏠</span><span>${biInline('首页','Inicio')}</span>
+        </button>
+        <button class="bnav-item ${S.screen==='cc_dashboard'?'active':''}" onclick="openCardsEntry()">
+          <span class="ico">💳</span><span>${biInline('卡片','Tarjeta')}</span>
+        </button>
+        <button class="bnav-item ${S.screen==='loan_home'?'active':''}" onclick="enterLoansEntry()">
+          <span class="ico">💰</span><span>${biInline('贷款','Créditos')}</span>
+        </button>
+        <button class="bnav-item" onclick="openPagareModal()">
+          <span class="ico">📈</span><span>${biInline('理财','Inversiones')}</span>
+        </button>
+        <button class="bnav-item" onclick="openMoreMenu()">
+          <span class="ico">☰</span><span>${biInline('更多','Más')}</span>
+        </button>
+      </nav>
+    `;
+  } else {
+    bot.innerHTML = '';
+  }
+}
+
+// ===================== MAIN SCREEN RENDERERS =====================
+function render() {
+  renderChrome();
+  updateInspector();
+  const body = document.getElementById('phoneBody');
+  const fn = SCREENS[S.screen];
+  body.innerHTML = fn ? fn() : `<p>页面未找到</p>`;
+  renderModal();
+  renderLogs();
+}
+
+const SCREENS = {
+  // -------- STEP 0-1: WELCOME --------
+  welcome() {
+    const bpBadge = S.regStatus !== 'NONE' && S.regStatus !== 'ACTIVE'
+      ? `<div style="background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.45);border-radius:12px;padding:10px 12px;font-size:12px;margin-bottom:12px;">
+          📌 <strong>模拟当前断点状态：</strong>${{
+            EMAIL_UNVERIFIED:'邮箱未验证',
+            EMAIL_PASS_ONLY:'已过第 3 步（仅建邮箱密码，未开户）',
+            KYC_IN_PROGRESS:'第 4~8 步实名资料补充中',
+            PENDING_REVIEW:'第 10 步后台审核排队锁定',
+            PENDING_PIN:'第 11 步前（已建户未设安全码）'
+          }[S.regStatus]} — 点击下方「登录」验证拦截效果。
+         </div>`
+      : '';
+    return `
+      <div class="welcome-hero">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="welcome-logo">Ualá</span>
+            <span class="welcome-country">🇲🇽 México</span>
+          </div>
+          <div class="welcome-card-art">
+            <div style="font-size:11.5px;opacity:0.88;margin-bottom:6px;">持牌商业银行 · 受 CNBV / Banxico 监管</div>
+            <div style="font-size:24px;font-weight:900;line-height:1.25;margin-bottom:8px;">
+              ${bi('你的钱，一站式掌管与增长', 'Tu dinero, en un solo lugar')}
+            </div>
+            <div style="font-size:12.5px;line-height:1.5;opacity:0.95;">
+              • N2 / N4 银行存款账户（IPAB 保障最高 400,000 UDIS）<br/>
+              • 免年费经典信用卡 / 保证金计息担保卡<br/>
+              • 极速个人现金分期与账户日日生息
+            </div>
+          </div>
+          ${bpBadge}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <button class="u-btn" style="background:#FFFFFF;color:#2149E8;" onclick="startNewSignup()">
+            ${biInline('创建账户（从第 2 步开始）', 'Crear cuenta')}
+          </button>
+          <button class="u-btn" style="background:rgba(255,255,255,0.18);color:#FFFFFF;border:1.5px solid rgba(255,255,255,0.65);" onclick="handleLoginFromWelcome()">
+            ${biInline('登录已有账户（测断点续办）', 'Iniciar sesión')}
+          </button>
+          <div style="text-align:center;font-size:11px;opacity:0.8;margin-top:4px;">
+            Ualá, S.A., Institución de Banca Múltiple · 墨西哥版 v3.671.1
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  // -------- STEP 2: EMAIL --------
+  signup_email() {
+    return `
+      <h2 class="p-title">${bi('让我们开始创建你的账户', '¡Qué bueno que estés aquí! Comencemos a crear tu cuenta')}</h2>
+      <p class="p-sub">${bi('输入你的常用邮箱，并在注册结束时接收结果通知。', 'Este es el email con el que vas a crear tu cuenta.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">${bi('个人电子邮箱', '¿Cuál es tu email?')}</label>
+          <input class="u-input" id="inpEmail" type="email" value="${S.user.email}" oninput="S.user.email=this.value" placeholder="carlos.mendez@gmail.com" />
+          <div class="u-helper">${bi('若填写已注册老邮箱，系统将拦截并引导登录。', 'Ej: ariel.lopez@gmail.com')}</div>
+        </div>
+        <label class="u-check">
+          <input type="checkbox" id="chkPrivacy" checked />
+          <span>${biInline('已阅读并同意《隐私声明》（Aviso de Privacidad）', 'He leído y acepto el Aviso de Privacidad')}</span>
+        </label>
+        <label class="u-check">
+          <input type="checkbox" id="chkTerms" checked />
+          <span>${biInline('已阅读并同意《使用条款与条件》（Términos y Condiciones）', 'Acepto los Términos y Condiciones')}</span>
+        </label>
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" id="chkGeoNotice" checked />
+          <span>${biInline('已阅读并知晓《地理定位须知》（Aviso de Geolocalización）', 'Acepto el Aviso de Geolocalización')}</span>
+        </label>
+      </div>
+      <div id="emailErrBox"></div>
+      <button class="u-btn primary" onclick="submitSignupEmail()">${biInline('发送验证邮件并继续', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 2B: EMAIL VERIFICATION --------
+  signup_email_verify() {
+    return `
+      <div style="text-align:center;margin:14px 0 18px;">
+        <div style="font-size:50px;margin-bottom:10px;">📬</div>
+        <h2 class="p-title">${bi('请前往邮箱验证账户', 'Valida tu email para continuar')}</h2>
+        <p class="p-sub">${bi('已向以下邮箱发送验证链接：', 'Te enviamos un link de verificación a:')}<br/><strong style="color:#111827;">${S.user.email}</strong></p>
+      </div>
+      <div class="u-card ${S.emailVerified ? 'green-tint' : 'blue-tint'}">
+        <div style="font-size:13px;font-weight:700;color:${S.emailVerified ? '#065F46' : '#1E40AF'};margin-bottom:6px;">
+          ${S.emailVerified ? '✅ 已检测到你点击了邮箱验证链接！' : '⏳ 等待点击邮件内的验证链接（脆弱断点）'}
+        </div>
+        <div style="font-size:12px;color:#334155;line-height:1.45;">
+          ${S.emailVerified
+            ? '点击下方「我已验证邮箱」即可进入第 3 步设置登录密码。'
+            : '在未完成验证前直接退出并重登会被拦截；若此时「更换注册邮箱」，则需从头重写邮箱和密码。'}
+        </div>
+        ${!S.emailVerified ? `<button class="u-btn soft" style="margin-top:10px;" onclick="S.emailVerified=true;addLog('模拟用户在邮箱内点击了验证链接','ok');render();">模拟：在邮箱中点击验证链接</button>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="u-btn primary" onclick="confirmEmailVerified()">${biInline('我已验证邮箱', 'Ya validé mi mail')}</button>
+        <button class="u-btn secondary" onclick="resendEmail()">
+          ${S.resendCountdown > 0 ? `重新发送邮件 (00:${String(S.resendCountdown).padStart(2,'0')})` : biInline('重新发送邮件', 'Reenviar el correo')}
+        </button>
+        <button class="u-btn ghost" style="color:#CA2B2B;" onclick="openChangeEmailModal()">
+          ${biInline('更换注册邮箱（将清空进度重来）', 'Cambiar mi email de registro')}
+        </button>
+      </div>
+    `;
+  },
+
+  // -------- STEP 3: PASSWORD --------
+  signup_password() {
+    const pw = S.user.password || '';
+    const rules = checkPwRules(pw);
+    const allOk = rules.every(r => r.ok);
+    return `
+      <h2 class="p-title">${bi('创建登录密码', 'Crea tu contraseña')}</h2>
+      <p class="p-sub">${bi('实时校验弱口令、连号与泄露密码库规则。', 'Ten en cuenta que tu clave no puede contener letras ni números consecutivos.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">${bi('登录密码', 'Contraseña')}</label>
+          <input class="u-input" id="inpPw" type="text" value="${pw}" oninput="S.user.password=this.value;refreshPwRules();" />
+        </div>
+        <div class="rule-list" id="pwRuleList">
+          ${renderPwRulesHtml(rules)}
+        </div>
+      </div>
+      <div class="u-card amber-tint">
+        <div style="font-size:12.5px;font-weight:700;color:#92400E;margin-bottom:4px;">⚠️ 关键里程碑说明（第 3 步）</div>
+        <div style="font-size:12px;color:#78350F;line-height:1.45;">
+          设置完登录密码，<strong>仍未完成 App 注册和开户，不能进入首页</strong>。若此时退出，下次用此邮箱密码登录会被直接接续到第 4 步（手机验证）。
+        </div>
+        <button class="u-btn sm" style="margin-top:9px;background:#FDE68A;color:#78350F;border:1px solid #F59E0B;" onclick="simulateExitAtBreakpoint('signup_phone','EMAIL_PASS_ONLY','已在第 3 步设完邮箱密码后模拟退出 App')">
+          🚪 模拟在此步退出 App（测试第 3 步断点）
+        </button>
+      </div>
+      <button class="u-btn primary" id="pwSubmitBtn" ${allOk?'':'disabled'} onclick="submitPassword()">
+        ${biInline('保存密码，进入第 4 步实名开户', 'Continuar')}
+      </button>
+    `;
+  },
+
+  // -------- STEP 4: PHONE + SMS / IVR --------
+  signup_phone() {
+    return `
+      <h2 class="p-title">${bi('你的墨西哥手机号是多少？', '¿Cuál es tu celular?')}</h2>
+      <p class="p-sub">${bi('我们将发送短信验证码确认本人操作（10 位本地号码）。', 'Te enviaremos un código por SMS para validar que eres tú.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">${bi('10 位手机号', 'Número de celular')}</label>
+          <input class="u-input" value="${S.user.phone}" maxlength="10" oninput="S.user.phone=this.value" />
+        </div>
+        <div class="u-field" style="margin-bottom:6px;">
+          <label class="u-label">${bi('6 位短信验证码', 'Código SMS')}</label>
+          <input class="u-input" value="${S.user.otp}" maxlength="6" oninput="S.user.otp=this.value" />
+        </div>
+        <div style="font-size:11.5px;color:#1E40AF;background:#EFF6FF;padding:8px 10px;border-radius:9px;line-height:1.4;margin-top:8px;">
+          ${bi('继续即表示你同意《存款账户开户协议》并知悉将查询墨西哥征信机构（SIC）。', 'Al continuar con el código nos darás tu consentimiento sobre el Contrato de Apertura y consulta a SIC.')}
+        </div>
+      </div>
+      <button class="u-btn ghost" onclick="openIvrModal()">${biInline('收不到短信？拨打语音热线兜底', 'No recibí el código (IVR)')}</button>
+      <button class="u-btn primary" style="margin-top:6px;" onclick="submitSignupPhone()">${biInline('验证手机号并继续', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 5: ID + SELFIE --------
+  signup_id_selfie() {
+    const u = S.user;
+    return `
+      <h2 class="p-title">${bi('选择证件并完成拍照与活体自拍', '¿Qué tipo de identificación tienes?')}</h2>
+      <p class="p-sub">${bi('请确保证件在有效期内，光线充足无反光。', 'Por favor revisa que esté vigente.')}</p>
+      <div class="chip-row">
+        <button class="u-chip ${u.idType==='INE'?'active':''}" onclick="S.user.idType='INE';render()">INE 选举证（推荐）</button>
+        <button class="u-chip ${u.idType==='RES'?'active':''}" onclick="S.user.idType='RES';render()">合法居留卡（Residencia）</button>
+      </div>
+      <div class="cam-box">
+        <span class="cam-shield">🛡️ 防截屏 / 防悬浮窗保护中</span>
+        <div class="cam-frame ${u.frontDone&&u.backDone&&u.selfieDone?'done':''}">
+          <div style="font-size:32px;">${u.frontDone&&u.backDone&&u.selfieDone?'✅':'📷'}</div>
+          <div style="font-size:13px;font-weight:700;">
+            ${!u.frontDone ? `请拍摄 ${u.idType==='INE'?'INE':'居留卡'} 正面` : !u.backDone ? '请拍摄证件背面' : !u.selfieDone ? '请完成人脸活体自拍' : '证件正反面与活体已采集通过'}
+          </div>
+          <div style="font-size:11px;opacity:0.8;">${u.manualCam ? '当前模式：手动拍摄兜底' : '当前模式：自动识别质检'}</div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+          <button class="u-btn sm ${u.frontDone?'emerald':'primary'}" onclick="S.user.frontDone=true;addLog('已拍摄证件正面并通过端侧模糊/反光质检','ok');render()">${u.frontDone?'✓ 正面已拍':'1. 拍正面'}</button>
+          <button class="u-btn sm ${u.backDone?'emerald':'primary'}" onclick="S.user.backDone=true;addLog('已拍摄证件背面','ok');render()">${u.backDone?'✓ 背面已拍':'2. 拍背面'}</button>
+          <button class="u-btn sm ${u.selfieDone?'emerald':'coral'}" onclick="S.user.selfieDone=true;addLog('已完成活体自拍核验','ok');render()">${u.selfieDone?'✓ 活体完成':'3. 活体自拍'}</button>
+        </div>
+        <button class="u-btn ghost" style="color:#CBD5E1;margin-top:6px;" onclick="S.user.manualCam=!S.user.manualCam;render()">${u.manualCam?'切回自动识别拍摄':'识别困难？切换手动拍摄'}</button>
+      </div>
+      <div class="u-helper" style="text-align:center;margin-bottom:10px;">点左上角返回会弹出「已填信息不可修改」警示；拍照途中退出不保留半成品照片。</div>
+      <button class="u-btn primary" onclick="if(!S.user.frontDone||!S.user.backDone||!S.user.selfieDone){S.user.frontDone=S.user.backDone=S.user.selfieDone=true;}addLog('证件与活体采集完成，进入第 6 步 CURP 核验','ok');go('signup_curp')">${biInline('确认并进入 CURP 核验', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 6: CURP --------
+  signup_curp() {
+    const u = S.user;
+    return `
+      <h2 class="p-title">${bi('核验你的 CURP 与证件信息', '¿Cuáles son los datos de tu identificación?')}</h2>
+      <p class="p-sub">${bi('已从证件自动回填，也可点下方快捷按钮演练 3 类硬拦截。', 'Verifica que coincida con tu identificación oficial.')}</p>
+      <div class="chip-row" style="margin-bottom:10px;">
+        <button class="u-chip danger" onclick="showCurpBlock('age')">演练：未满 18 岁拦截</button>
+        <button class="u-chip danger" onclick="showCurpBlock('expired')">演练：证件过期拦截</button>
+        <button class="u-chip danger" onclick="showCurpBlock('dup')">演练：CURP 重复开户拦截</button>
+      </div>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">居民人口号 CURP（18 位）</label>
+          <input class="u-input" value="${u.curp}" maxlength="18" oninput="S.user.curp=this.value.toUpperCase()" />
+        </div>
+        <div class="u-field">
+          <label class="u-label">${u.idType==='INE'?'INE 背面 OCR 编号（12~13 位）':'居留卡 NUE 编号（13 位）'}</label>
+          <input class="u-input" value="${u.idOcr}" oninput="S.user.idOcr=this.value" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="u-field" style="margin-bottom:0;">
+            <label class="u-label">${u.idType==='INE'?'签发年份':'签发年份'}</label>
+            <input class="u-input" value="${u.idIssueYear}" oninput="S.user.idIssueYear=this.value" />
+          </div>
+          <div class="u-field" style="margin-bottom:0;">
+            <label class="u-label">有效期至</label>
+            <input class="u-input" value="${u.idExpiryYear}" oninput="S.user.idExpiryYear=this.value" />
+          </div>
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="addLog('CURP 唯一性、年龄与证件有效期核验通过','ok');go('signup_profile_sic')">${biInline('核验通过，继续', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 7: PROFILE + SIC --------
+  signup_profile_sic() {
+    const u = S.user;
+    return `
+      <h2 class="p-title">${bi('补齐个人背景与征信授权', '¿Cómo te llamas y a qué te dedicas?')}</h2>
+      <p class="p-sub">${bi('授权查询墨西哥征信机构（SIC）是触发开户内嵌信用卡预授信的前提。', 'Tal cual figura en tu identificación oficial.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">${bi('名字（Nombre）', 'Nombre(s)')}</label>
+          <input class="u-input" value="${u.firstName}" oninput="S.user.firstName=this.value" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="u-field">
+            <label class="u-label">第一姓氏</label>
+            <input class="u-input" value="${u.lastName1}" oninput="S.user.lastName1=this.value" />
+          </div>
+          <div class="u-field">
+            <label class="u-label">第二姓氏</label>
+            <input class="u-input" value="${u.noSecondLast?'':u.lastName2}" ${u.noSecondLast?'disabled':''} oninput="S.user.lastName2=this.value" />
+          </div>
+        </div>
+        <label class="u-check">
+          <input type="checkbox" ${u.noSecondLast?'checked':''} onchange="S.user.noSecondLast=this.checked;render()" />
+          <span>${biInline('无第二姓氏', 'No tengo segundo apellido')}</span>
+        </label>
+        <div class="u-field">
+          <label class="u-label">${bi('国籍 / 出生国', 'País de nacionalidad')}</label>
+          <select class="u-select" onchange="S.user.nationality=this.value">
+            <option ${u.nationality.includes('墨西哥')?'selected':''}>墨西哥 (México)</option>
+            <option>其他合法居留国籍</option>
+          </select>
+        </div>
+        <div class="u-field" style="margin-bottom:0;">
+          <label class="u-label">${bi('职业', '¿Cuál es tu ocupación?')}</label>
+          <select class="u-select" onchange="S.user.occupation=this.value">
+            <option>受薪雇员 / Empleado</option>
+            <option>自由职业 / Independiente</option>
+            <option>个体商户 / Comerciante</option>
+            <option>学生 / Estudiante</option>
+          </select>
+        </div>
+      </div>
+      <div class="u-card purple-tint">
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" id="chkSignupSic" ${u.sicConsentSignup?'checked':''} onchange="S.user.sicConsentSignup=this.checked" />
+          <span>${biInline('已阅读并同意授权查询墨西哥征信机构（SIC），用于评估信用卡预授信。', 'He leído y acepto la consulta a las Sociedades de Información Crediticia (SIC).')}</span>
+        </label>
+      </div>
+      <button class="u-btn primary" onclick="submitProfileSic()">${biInline('继续填写税务与地址', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 8: TAX + ADDRESS + GPS --------
+  signup_tax_address() {
+    const u = S.user;
+    return `
+      <h2 class="p-title">${bi('税务资料、居住与免费寄卡地址', '¿Cuáles son tus datos fiscales y domicilio?')}</h2>
+      <p class="p-sub">${bi('必须提供税务资料方可解锁账户存款收益与各类信贷产品。', 'Necesitas estos datos para acceder a cuenta con rendimiento y créditos.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">完整税务登记号 RFC（13 位）</label>
+          <input class="u-input" value="${u.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:10px;">
+          <div class="u-field">
+            <label class="u-label">税务邮编（5 位）</label>
+            <input class="u-input" value="${u.taxZip}" maxlength="5" oninput="S.user.taxZip=this.value" />
+          </div>
+          <div class="u-field">
+            <label class="u-label">商业活动</label>
+            <select class="u-select" onchange="S.user.commercialActivity=this.value">
+              <option>企业员工 / Servicios</option>
+              <option>零售商贸 / Comercio</option>
+              <option>独立顾问 / Consultoría</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">证件居住地址（INE）</label>
+          <input class="u-input" value="${u.addressStreet}" oninput="S.user.addressStreet=this.value" />
+          <div class="u-helper">${u.addressColony} · CP ${u.addressZip}</div>
+        </div>
+        <label class="u-check">
+          <input type="checkbox" ${u.deliverySameIne?'checked':''} onchange="S.user.deliverySameIne=this.checked;render()" />
+          <span>${biInline('免费寄卡地址与 INE 居住地址一致', 'Es el domicilio registrado ante el INE')}</span>
+        </label>
+        ${!u.deliverySameIne ? `<div class="u-field"><label class="u-label">自定义收卡地址</label><input class="u-input" value="${u.deliveryAddress}" oninput="S.user.deliveryAddress=this.value" /></div>`:''}
+        <div style="font-size:11.5px;color:#065F46;background:#ECFDF5;padding:8px 10px;border-radius:9px;">
+          📍 提交时将校验当前设备定位以满足墨西哥金融监管要求（可用右侧开关模拟拒定位）。
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="submitTaxAndAddress()">${biInline('提交并触发实时预筛', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- PATH A: PREOFFER --------
+  signup_preoffer() {
+    const isTdc = S.cfg.embeddedOffer === 'TDC';
+    return `
+      <div style="text-align:center;margin:8px 0 12px;">
+        <span class="badge purple">开户内嵌直通车 · 路径 A</span>
+        <h2 class="p-title" style="margin-top:8px;">${isTdc ? bi('恭喜！你命中经典信用卡预授信', '¡Tu oferta está preaprobada!') : bi('专属邀约：担保信用卡预授信', 'Tarjeta Garantizada: el primer paso')}</h2>
+        <p class="p-sub">${bi('已完成实时风控预筛，签署合同并通过身份复核后即可正式生效。', 'Para aprobarla, revisa y firma los contratos en el siguiente paso.')}</p>
+      </div>
+      <div class="vcard ${isTdc ? 'tdc' : 'tcg'}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:17px;">Ualá</strong>
+          <span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${isTdc?'TDC 经典卡':'TCG 担保卡'}</span>
+        </div>
+        <div style="margin:18px 0 10px;font-size:26px;font-weight:900;">${isTdc ? '$15,000 MXN' : '自选额度（例 $3,000）'}</div>
+        <div class="vcard-meta">
+          <span>免年费 · 支持免息分期 MSI</span>
+          <span>${isTdc ? '虚拟卡获批即用' : '保证金享年化收益'}</span>
+        </div>
+      </div>
+      <div class="u-card purple-tint">
+        <div class="kv-row"><span class="kv-k">预估账单日 / 还款日</span><span class="kv-v">每月 10 日 / 30 日</span></div>
+        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">参考 CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+        <div class="kv-row"><span class="kv-k">存款账户年化收益（示例）</span><span class="kv-v" style="color:#008057;">12.00%（GAT 12.68%）</span></div>
+      </div>
+      <button class="u-btn primary" onclick="go('signup_contract')">${biInline('前往同屏合签合同', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 9: CONTRACT SIGN (DUAL OR DEPOSIT ONLY) --------
+  signup_contract() {
+    const hasCardOffer = S.cfg.embeddedOffer !== 'NONE';
+    const isTdc = S.cfg.embeddedOffer === 'TDC';
+    return `
+      <h2 class="p-title">${bi('核对信息并签署开户合同', 'Revisa tus datos y firma tus contratos')}</h2>
+      <p class="p-sub">${bi('以最终后台身份核验通过为准。', 'Sujeto a validación de identidad exitosa.')}</p>
+      <div class="u-card">
+        <div style="font-size:13.5px;font-weight:800;color:#065F46;margin-bottom:6px;">① 生息存款账户（N2 基础户）</div>
+        <div class="kv-row"><span class="kv-k">月度入账上限</span><span class="kv-v">3,000 UDIS（约 $22,000）</span></div>
+        <div class="kv-row"><span class="kv-k">年化收益 / GAT（示例）</span><span class="kv-v">12.00% / 12.68%</span></div>
+        <label class="u-check" style="margin-top:10px;margin-bottom:0;">
+          <input type="checkbox" ${S.contractDepositChecked?'checked':''} onchange="S.contractDepositChecked=this.checked" />
+          <span>${biInline('我已阅读并同意《存款账户开户合同》（必签）', 'Leí y acepto el Contrato de Apertura de Cuenta de depósito.')}</span>
+        </label>
+      </div>
+      ${hasCardOffer ? `
+      <div class="u-card purple-tint">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:13.5px;color:#5B21B6;">② ${isTdc?'经典信用卡（TDC）':'担保信用卡（TCG）'}</strong>
+          <span class="badge purple">同屏合签</span>
+        </div>
+        <div class="kv-row"><span class="kv-k">信用额度</span><span class="kv-v">${isTdc?'$15,000 MXN':'自选等额保证金'}</span></div>
+        <div class="kv-row"><span class="kv-k">年费 / 固定利率（示例）</span><span class="kv-v">无年费 / 58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+        <label class="u-check" style="margin-top:10px;margin-bottom:0;">
+          <input type="checkbox" ${S.contractCardChecked?'checked':''} onchange="S.contractCardChecked=this.checked" />
+          <span>${biInline('我已阅读并同意《信用卡合同》', 'Leí y acepto el Contrato de Tarjeta de crédito.')}</span>
+        </label>
+        <div class="u-helper" style="color:#6D28D9;">💡 试试取消勾选此项后点「继续签署」，体验防流失挽留确认窗！</div>
+      </div>` : ''}
+      <button class="u-btn primary" onclick="submitSignupContract()">${biInline('继续签署并绑定设备', 'Continuar')}</button>
+    `;
+  },
+
+  // -------- STEP 10: DEVICE BINDING + PENDING --------
+  signup_device_pending() {
+    return `
+      <div style="text-align:center;padding:18px 8px;">
+        <div class="spinner"></div>
+        <h2 class="p-title">${bi('正在汇总资料以完成账户创建', 'Aguarda un instante...')}</h2>
+        <p class="p-sub" id="pendingRotateMsg">${getPendingRotateHtml()}</p>
+      </div>
+      <div class="u-card blue-tint">
+        <div style="font-size:12.5px;font-weight:700;color:#1E3A8A;margin-bottom:6px;">阶段 10 状态说明：设备绑定与后台合规建户</div>
+        <div class="timeline">
+          <div class="tl-item"><span class="tl-dot done">✓</span><span>合同签署完成，资料已锁死不可回退修改</span></div>
+          <div class="tl-item"><span class="tl-dot done">✓</span><span>手机设备安全绑定完成</span></div>
+          <div class="tl-item"><span class="tl-dot active">•</span><span>银行核心系统正在异步建户与合规复核</span></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="u-btn primary" onclick="addLog('后台建户审核通过！进入第 11 步设置交易安全密码','ok');go('signup_security_pin')">模拟：审核通过 → 去设安全密码（第 11 步）</button>
+        <button class="u-btn secondary" onclick="simulateExitAtBreakpoint('signup_pending_locked','PENDING_REVIEW','模拟转入后台审核排队态并退出')">演练：转入审核排队锁定态（重登仍留等待页）</button>
+      </div>
+    `;
+  },
+
+  signup_pending_locked() {
+    return `
+      <div style="text-align:center;padding:24px 8px;">
+        <div style="font-size:52px;margin-bottom:10px;">⏳</div>
+        <h2 class="p-title">${bi('你的开户申请正在复核队列中', 'Estamos recopilando los datos para terminar de crear tu cuenta')}</h2>
+        <p class="p-sub" id="pendingRotateMsg">${getPendingRotateHtml()}</p>
+      </div>
+      <div class="u-card red-tint">
+        <div style="font-size:12.5px;font-weight:700;color:#991B1B;margin-bottom:4px;">🔒 锁定态保护（禁止进首页、禁止回退改资料）</div>
+        <div style="font-size:12px;color:#7F1D1D;line-height:1.45;">
+          即使客户杀进程或重新登录，系统仍会依据后台状态将其锁死在本等待页，直到审核给出通过或拒批邮件通知。
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="addLog('模拟后台审核放行！进入第 11 步设安全密码','ok');go('signup_security_pin')">模拟审核通过 → 去设安全密码（第 11 步）</button>
+    `;
+  },
+
+  // -------- STEP 11: SECURITY PIN --------
+  signup_security_pin() {
+    return `
+      <div style="text-align:center;margin:8px 0 12px;">
+        <span class="badge green">银行户已建好 · 最后一道门禁</span>
+        <h2 class="p-title" style="margin-top:8px;">${bi('设置 6 位应用安全密码', 'Crea tu clave de seguridad')}</h2>
+        <p class="p-sub">${bi('用于转账、电子签约与敏感操作的身份保护。', 'Protege tus operaciones en la app.')}</p>
+      </div>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">输入 6 位安全密码</label>
+          <input class="u-input" type="password" maxlength="6" value="${S.user.pin1}" oninput="S.user.pin1=this.value" />
+        </div>
+        <div class="u-field">
+          <label class="u-label">再次确认 6 位安全密码</label>
+          <input class="u-input" type="password" maxlength="6" value="${S.user.pin2}" oninput="S.user.pin2=this.value" />
+        </div>
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.user.biometric?'checked':''} onchange="S.user.biometric=this.checked" />
+          <span>${biInline('同时开启面容 / 指纹快捷认证', 'Activar autenticación biométrica')}</span>
+        </label>
+      </div>
+      <div class="u-card amber-tint">
+        <div style="font-size:12px;color:#78350F;line-height:1.45;margin-bottom:8px;">
+          若在设密完成前强退 App，下次登录时系统检测到「未设交易安全密码」，<strong>依然禁止进入首页</strong>！
+        </div>
+        <button class="u-btn sm" style="background:#FDE68A;color:#78350F;border:1px solid #F59E0B;" onclick="simulateExitAtBreakpoint('signup_security_pin','PENDING_PIN','模拟未设安全码强退（第 11 步前门禁）')">
+          🚪 模拟未设密强退（测第 11 步门禁）
+        </button>
+      </div>
+      <button class="u-btn primary" onclick="finishOnboardingPin()">${biInline('完成设置，正式进入首页', 'Empezar a usar Ualá')}</button>
+    `;
+  },
+
+  // -------- HOME --------
+  home() {
+    const isN4 = S.accountLevel === 'N4';
+    return `
+      <div class="home-header">
+        <div class="avatar-row">
+          <div class="avatar">CM</div>
+          <div>
+            <div style="font-size:14.5px;font-weight:800;">Hola, ${S.user.firstName.split(' ')[0]}</div>
+            <div style="display:flex;gap:5px;align-items:center;margin-top:2px;">
+              <span class="badge ${isN4?'green':'blue'}">${isN4?'N4 完整户（无上限）':'N2 基础户（3,000 UDIS）'}</span>
+            </div>
+          </div>
+        </div>
+        <button class="u-btn sm ghost" style="color:#64748B;font-size:11.5px;" onclick="addLog('用户主动退出登录返回欢迎页','info');go('welcome',false)">退出</button>
+      </div>
+
+      ${!S.rfcCompleted ? `
+      <div class="u-card amber-tint" style="padding:11px 13px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;" onclick="go('tax_rfc')">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#92400E;">⚠️ ${biInline('提升权益！完善税务资料 (RFC)', '¡Aumenta tus beneficios!')}</div>
+          <div style="font-size:11.5px;color:#78350F;margin-top:2px;">${biInline('填写税务资料以解锁「个人贷款」与高息收益。', 'Ingresa tus datos fiscales para acceder a créditos y rendimientos.')}</div>
+        </div>
+        <span class="badge amber" style="flex-shrink:0;">去填写 ›</span>
+      </div>` : ''}
+
+      <div class="balance-card">
+        <div class="bal-top">
+          <span>${biInline('可用余额 (MXN)', 'Saldo disponible')}</span>
+          <button onclick="S.hideBalance=!S.hideBalance;render()" style="background:none;border:none;color:#fff;cursor:pointer;font-size:14px;">${S.hideBalance?'🙈':'👁'}</button>
+        </div>
+        <div class="bal-amount">${S.hideBalance ? '••••••' : fmtMoney(S.balance)}</div>
+        ${S.frozenGuarantee > 0 ? `<div style="font-size:11.5px;color:#A7F3D0;margin:-6px 0 10px;">🛡️ 另有 ${fmtMoney(S.frozenGuarantee)} 担保卡保证金冻结生息中</div>` : ''}
+        <div class="bal-actions">
+          <button class="bal-btn" onclick="openCashInModal()">＋ ${biInline('充值 / CLABE', 'Depositar')}</button>
+          <button class="bal-btn" onclick="showToast('已打开 SPEI 跨行转账通道（演示）');addLog('查看 SPEI 转账入口','info')">⇄ ${biInline('转账 SPEI', 'Transferir')}</button>
+        </div>
+        <div class="rate-pill" onclick="openPagareModal()" style="cursor:pointer;">
+          <span>✨ ${biInline('账户活期收益（示例年化 12%）', 'Ver rendimientos')}</span>
+          <strong>查看 ›</strong>
+        </div>
+      </div>
+
+      <div class="quick-grid">
+        <button class="q-tile" onclick="openCardsEntry()">
+          <div class="q-ico" style="background:#F3EEFF;">💳</div>
+          <span>${S.cc.owned?'我的信用卡':'申请信用卡'}</span>
+        </button>
+        <button class="q-tile" onclick="enterLoansEntry()">
+          <div class="q-ico" style="background:#E8F8F2;">💰</div>
+          <span>个人贷款</span>
+        </button>
+        <button class="q-tile" onclick="go('tax_rfc')">
+          <div class="q-ico" style="background:#FFFBEB;">🧾</div>
+          <span>${S.rfcCompleted?'税务已完善':'完善税务 RFC'}</span>
+        </button>
+        <button class="q-tile" onclick="S.n4.step=0;go('n4_upgrade')">
+          <div class="q-ico" style="background:#EEF3FF;">⬆️</div>
+          <span>${isN4?'已升 N4':'升级 N4'}</span>
+        </button>
+        <button class="q-tile" onclick="S.balance+=5000;addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000 MXN');render()">
+          <div class="q-ico" style="background:#ECFDF5;">🏦</div>
+          <span>模拟充值 +$5k</span>
+        </button>
+        <button class="q-tile" onclick="openPagareModal()">
+          <div class="q-ico" style="background:#FFF0F3;">📈</div>
+          <span>理财 Pagaré</span>
+        </button>
+      </div>
+
+      <div style="font-size:14px;font-weight:800;margin:8px 0 8px;">${biInline('我的卡片', 'Mis tarjetas')}</div>
+      <div class="vcard debit" style="padding:14px 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Ualá</strong><span style="font-size:11px;opacity:0.85;">借记卡 · Mastercard</span>
+        </div>
+        <div style="font-size:14px;letter-spacing:2px;margin-top:12px;">•••• •••• •••• 3904</div>
+      </div>
+
+      ${S.cc.owned ? `
+      <div class="vcard ${S.cc.type==='TDC'?'tdc':'tcg'} ${S.cc.frozenCard?'frozen':''}" style="cursor:pointer;padding:14px 16px;" onclick="go('cc_dashboard')">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Ualá ${S.cc.type==='TDC'?'经典信用卡':'担保信用卡'}</strong>
+          <span class="badge" style="background:rgba(255,255,255,0.25);color:#fff;">额度 ${fmtInt(S.cc.limit)}</span>
+        </div>
+        <div style="font-size:14px;letter-spacing:2px;margin-top:12px;">•••• •••• •••• ${S.cc.type==='TDC'?'8821':'4416'} · 点此管理/激活 ›</div>
+      </div>` : `
+      <div class="u-card purple-tint" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="openCardsEntry()">
+        <div>
+          <div style="font-size:13.5px;font-weight:800;color:#5B21B6;">申领免年费 Ualá 信用卡</div>
+          <div style="font-size:11.5px;color:#6D28D9;margin-top:2px;">支持经典卡 TDC 与保证金生息担保卡 TCG</div>
+        </div>
+        <span class="badge purple">去申请 ›</span>
+      </div>`}
+
+      ${S.loan.activeLoans.length > 0 ? `
+      <div class="u-card green-tint" style="cursor:pointer;" onclick="enterLoansEntry()">
+        <div style="font-size:13px;font-weight:800;color:#065F46;">在途个人贷款（${S.loan.activeLoans.length} 笔）</div>
+        <div style="font-size:12px;color:#047857;margin-top:3px;">最新：${fmtInt(S.loan.activeLoans[0].amount)} · ${S.loan.activeLoans[0].term} 期 · 每月 ${S.loan.activeLoans[0].payDay} 日自动扣款</div>
+      </div>` : ''}
+    `;
+  },
+
+  // -------- TAX RFC --------
+  tax_rfc() {
+    return `
+      <h2 class="p-title">${bi('完善你的税务资料', 'Ingresa tus datos fiscales')}</h2>
+      <p class="p-sub">${bi('解锁个人贷款申请与账户高息收益（每日 9%~12% 示例）。', 'Podrás acceder a créditos a tu medida y rendimientos diarios.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">完整 RFC（13 位字母数字）</label>
+          <input class="u-input" value="${S.user.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
+          <div class="u-helper">确保与墨西哥税务局（SAT）登记一致。</div>
+        </div>
+        <div class="u-field">
+          <label class="u-label">税务邮编（5 位数字）</label>
+          <input class="u-input" value="${S.user.taxZip}" maxlength="5" oninput="S.user.taxZip=this.value" />
+        </div>
+        <div class="u-field" style="margin-bottom:0;">
+          <label class="u-label">商业活动</label>
+          <select class="u-select" onchange="S.user.commercialActivity=this.value">
+            <option>企业员工 / Servicios profesionales</option>
+            <option>零售商贸 / Comercio</option>
+            <option>自由职业 / Honorarios</option>
+          </select>
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="saveTaxRfc()">${biInline('保存税务资料并解锁信贷', 'Guardar')}</button>
+    `;
+  },
+
+  // -------- N2 -> N4 UPGRADE --------
+  n4_upgrade() {
+    const n = S.n4;
+    const sumPct = n.beneficiaries.reduce((s, b) => s + Number(b.pct || 0), 0);
+    const stepLabels = ['权益介绍', '定位校验', '住址证明', '13位RFC', '受益人100%', 'PEP与AML', '活体与合同'];
+    const bar = `<div class="chip-row" style="margin-bottom:12px;">${stepLabels.map((l,i)=>`<span class="badge ${i===n.step?'blue':i<n.step?'green':''}" style="${i>n.step?'background:#F1F5F9;color:#94A3B8;':''}">${i+1}.${l}</span>`).join('')}</div>`;
+    let body = '';
+    if (n.step === 0) {
+      body = `
+        <div class="u-card blue-tint">
+          <h3 class="p-title" style="font-size:18px;">升级至 N4 完整银行账户</h3>
+          <p class="p-sub" style="margin-bottom:8px;">当前 N2 基础户月入账上限为 3,000 UDIS。升级后：</p>
+          <div style="font-size:13px;line-height:1.7;color:#1E3A8A;">
+            ✓ 解除月度入账金额上限<br/>
+            ✓ <strong>解锁更高信用卡与个人贷款授信额度</strong><br/>
+            ✓ 符合墨西哥完整银行反洗钱与账户合规要求
+          </div>
+        </div>
+        <button class="u-btn primary" onclick="S.n4.step=1;render()">开始升级 N4</button>`;
+    } else if (n.step === 1) {
+      body = `
+        <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
+          <h3 class="p-title" style="font-size:16px;">📍 地理定位合规校验</h3>
+          <p style="font-size:12.5px;color:#334155;">${S.cfg.gpsAllowed?'当前已开启定位，满足墨西哥银行 N4 升级要求。':'❌ 定位权限被拒绝！请在右侧开关切换「允许定位」后重试。'}</p>
+        </div>
+        <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('请先允许定位权限');addLog('⛔ N4 升级定位硬拦截','block');return;}S.n4.step=2;render()">确认定位并继续</button>`;
+    } else if (n.step === 2) {
+      body = `
+        <div class="u-card">
+          <h3 class="p-title" style="font-size:16px;">法定住址确认 / 账单拍照识别</h3>
+          <div class="chip-row">
+            <button class="u-chip ${n.addressSource==='INE'?'active':''}" onclick="S.n4.addressSource='INE';render()">沿用 INE 地址</button>
+            <button class="u-chip ${n.addressSource==='BILL'?'active':''}" onclick="S.n4.addressSource='BILL';render()">上传水电网账单</button>
+          </div>
+          ${n.addressSource==='BILL' ? `<div class="u-field"><label class="u-label">支持识别的账单机构</label><select class="u-select" onchange="S.n4.billProvider=this.value"><option>CFE（联邦电力）</option><option>Telmex</option><option>Izzi / Totalplay / Megacable</option><option>Naturgy / Sacmex / Oapas</option></select></div>`:''}
+          <div class="u-helper">${S.user.addressStreet}, ${S.user.addressColony}</div>
+        </div>
+        <button class="u-btn primary" onclick="S.n4.step=3;render()">确认住址</button>`;
+    } else if (n.step === 3) {
+      body = `
+        <div class="u-card">
+          <div class="u-field" style="margin-bottom:0;">
+            <label class="u-label">完整 13 位 RFC（含同音识别码 Homoclave）</label>
+            <input class="u-input" value="${S.user.rfc}" maxlength="13" oninput="S.user.rfc=this.value.toUpperCase()" />
+          </div>
+        </div>
+        <button class="u-btn primary" onclick="if(S.user.rfc.length!==13){showToast('RFC 须为 13 位');return;}S.n4.step=4;render()">确认 RFC</button>`;
+    } else if (n.step === 4) {
+      body = `
+        <div class="u-card">
+          <h3 class="p-title" style="font-size:16px;">指定账户受益人（1~3 位，合计必须为 100%）</h3>
+          ${n.beneficiaries.map((b, i) => `
+            <div class="ben-row">
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
+                <span>受益人 ${i+1}（${b.rel}）</span>
+                ${n.beneficiaries.length>1 ? `<button class="inline-link" style="color:#CA2B2B;font-size:11px;" onclick="S.n4.beneficiaries.splice(${i},1);render()">移除</button>`:''}
+              </div>
+              <div class="ben-grid">
+                <input class="u-input" style="padding:7px 9px;font-size:12.5px;" value="${b.name}" oninput="S.n4.beneficiaries[${i}].name=this.value" />
+                <input class="u-input" style="padding:7px 9px;font-size:12.5px;" type="number" min="1" max="100" value="${b.pct}" oninput="S.n4.beneficiaries[${i}].pct=Number(this.value||0);renderBeneficiarySum()" />
+              </div>
+            </div>
+          `).join('')}
+          ${n.beneficiaries.length < 3 ? `<button class="u-btn sm soft" onclick="S.n4.beneficiaries.push({name:'Luis Méndez',rel:'父母 / Padre',pct:0});render()">＋ 添加受益人（最多 3 位）</button>`:''}
+          <div id="benSumBox" style="margin-top:10px;font-size:13px;font-weight:800;color:${sumPct===100?'#008057':'#CA2B2B'};">
+            当前占比合计：${sumPct}% ${sumPct===100?'✅ 校验通过':'❌ 必须恰好等于 100%'}
+          </div>
+        </div>
+        <button class="u-btn primary" onclick="submitN4Beneficiaries()">保存受益人并继续</button>`;
+    } else if (n.step === 5) {
+      body = `
+        <div class="u-card">
+          <h3 class="p-title" style="font-size:16px;">政治公众人物（PEP）与反洗钱声明</h3>
+          <div class="u-field">
+            <label class="u-label">过去 12 个月本人或直系亲属是否担任公职（PEP）？</label>
+            <select class="u-select" onchange="S.n4.pepSelf=this.value">
+              <option value="no" ${n.pepSelf==='no'?'selected':''}>否，不属于 PEP</option>
+              <option value="yes" ${n.pepSelf==='yes'?'selected':''}>是（触发增强合规审核）</option>
+            </select>
+          </div>
+          <div class="u-field">
+            <label class="u-label">资金来源</label>
+            <select class="u-select" onchange="S.n4.sourceFunds=this.value"><option>工资薪金 / Salario</option><option>商业经营收入</option><option>家庭支持 / 汇款</option></select>
+          </div>
+          <div class="u-field">
+            <label class="u-label">月收入区间</label>
+            <select class="u-select" onchange="S.n4.monthlyIncome=this.value"><option>$25,000 - $40,000 MXN</option><option>$10,000 - $25,000 MXN</option><option>$40,000+ MXN</option></select>
+          </div>
+        </div>
+        <button class="u-btn primary" onclick="S.n4.step=6;render()">继续活体复核与签约</button>`;
+    } else {
+      body = `
+        <div class="u-card green-tint">
+          <h3 class="p-title" style="font-size:16px;">二次证件/活体复核 & 升级合同签署</h3>
+          <div style="font-size:12.5px;color:#065F46;line-height:1.5;margin-bottom:10px;">
+            ✓ 已完成 INE 正反面及人脸活体二次核验<br/>
+            ✓ 已生成 Ualá 银行 N4 账户升级电子合同
+          </div>
+          <label class="u-check" style="margin-bottom:0;">
+            <input type="checkbox" ${n.contractChecked?'checked':''} onchange="S.n4.contractChecked=this.checked" />
+            <span>我已阅读并同意《N4 完整银行账户升级合同》与安全令牌签署</span>
+          </label>
+        </div>
+        <button class="u-btn emerald" onclick="finishN4Upgrade()">签署并完成 N4 升级</button>`;
+    }
+    return bar + body;
+  },
+
+  // -------- CREDIT CARD PATH B --------
+  cc_sic() {
+    return `
+      <span class="badge purple">存量申卡路径 B · 第 B1 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('授权查询信用记录，测算你的额度', 'Para conocer tu línea de crédito, autoriza la consulta a tu historial crediticio')}</h2>
+      <p class="p-sub">${bi('我们将根据征信结果为匹配最适合你的信用卡方案。', 'Lo necesitamos para ofrecerte la opción que más te convenga.')}</p>
+      <div class="u-card purple-tint">
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.cc.sicChecked?'checked':''} onchange="S.cc.sicChecked=this.checked" />
+          <span>${biInline('我已阅读并同意授权查询墨西哥征信机构（SIC）。', 'He leído y acepto la consulta a las Sociedades de Información Crediticia.')}</span>
+        </label>
+      </div>
+      <button class="u-btn primary" onclick="if(!S.cc.sicChecked){showToast('请先勾选征信查询授权');return;}addLog('信用卡 B1：已授权查询 SIC 征信','info');go('cc_otp')">${biInline('同意并继续', 'Aceptar y continuar')}</button>
+    `;
+  },
+
+  cc_otp() {
+    return `
+      <span class="badge purple">存量申卡路径 B · 第 B2 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi(`输入发往 ${S.user.phone.slice(-4)} 尾号手机的验证码`, `Ingresa el código que te enviamos al ****${S.user.phone.slice(-4)}`)}</h2>
+      <p class="p-sub">${bi('用于确认本人身份并测算信用卡额度。', 'Nos ayuda a confirmar tu identidad y calcular la oferta de tu línea.')}</p>
+      <div class="u-card">
+        <div class="u-field" style="margin-bottom:0;">
+          <label class="u-label">6 位短信验证码</label>
+          <input class="u-input" maxlength="6" value="${S.cc.otp}" oninput="S.cc.otp=this.value" />
+          <div class="u-helper">如无法接收短信，可联系 hola@uala.mx。</div>
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="runCcPrefilter()">${biInline('确认并开始实时预筛', 'Continuar')}</button>
+    `;
+  },
+
+  cc_prefilter() {
+    return `
+      <div style="text-align:center;padding:42px 12px;">
+        <div class="spinner"></div>
+        <h2 class="p-title">${bi('正在评估你的资质与最佳卡片', 'Estamos revisando tu perfil para darte la mejor tarjeta')}</h2>
+        <p class="p-sub">${bi('今天申请，虚拟卡立即可用，不必苦等实体卡邮寄。', 'La pides hoy y la estrenas al instante.')}</p>
+      </div>
+    `;
+  },
+
+  tdc_offer() {
+    return `
+      <span class="badge blue">经典信用卡 TDC · 第 B4 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('你可以申领经典信用卡，额度：', 'Puedes pedir una tarjeta con línea de crédito de:')}</h2>
+      <div class="vcard tdc">
+        <div style="display:flex;justify-content:space-between;"><strong>Ualá 经典卡</strong><span>Mastercard</span></div>
+        <div style="font-size:30px;font-weight:900;margin:18px 0 10px;">$15,000 MXN</div>
+        <div class="vcard-meta"><span>终身免年费</span><span>支持免息分期 MSI</span></div>
+      </div>
+      <div class="u-card blue-tint">
+        <div style="font-size:13px;line-height:1.7;color:#1E3A8A;">
+          ✓ 免年费、无隐形条款<br/>
+          ✓ 合作商超与数码门店支持免息分期（MSI）<br/>
+          ✓ 获批后虚拟卡立即可线上消费
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="go('tdc_address')">${biInline('立即继续申领', 'Continuar')}</button>
+    `;
+  },
+
+  tdc_address() {
+    return `
+      <span class="badge blue">经典信用卡 TDC · 第 B5 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('确认实体卡寄送地址', 'Confirma tu dirección de envío')}</h2>
+      <div class="u-card">
+        <div class="u-field" style="margin-bottom:0;">
+          <label class="u-label">收件地址（免运费）</label>
+          <input class="u-input" value="${S.cc.shipAddress}" oninput="S.cc.shipAddress=this.value" />
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="go('tdc_location')">${biInline('确认地址并继续', 'Continuar')}</button>
+    `;
+  },
+
+  tdc_location() {
+    return `
+      <span class="badge amber">经典信用卡 TDC · 第 B6 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('监管要求：请验证当前位置', 'Para continuar, activa tu ubicación')}</h2>
+      <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">
+          ${S.cfg.gpsAllowed?'✅ 已成功获取精准地理位置':'❌ 定位权限被拒绝（硬阻断）'}
+        </div>
+        <div style="font-size:12.5px;line-height:1.45;">
+          ${S.cfg.gpsAllowed
+            ?'因墨西哥金融监管要求，申卡签约前已完成位置核验。'
+            :'请按两步操作：① 去手机系统设置开启定位权限；② 返回点击「重试」。（可在右侧面板切换允许定位）'}
+        </div>
+      </div>
+      <button class="u-btn primary" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位权限，无法继续签约');addLog('⛔ 经典卡 B6：定位权限未开，硬阻断','block');return;}go('tdc_contract')">${S.cfg.gpsAllowed?biInline('前往合同签署','Continuar'):biInline('重试定位','Reintentar')}</button>
+    `;
+  },
+
+  tdc_contract() {
+    return `
+      <span class="badge blue">经典信用卡 TDC · 第 B7 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('核对卡片详情并签署合同', 'Revisa los detalles de tu tarjeta y acepta el contrato')}</h2>
+      <div class="u-card">
+        <div class="kv-row"><span class="kv-k">核定信用额度</span><span class="kv-v">$15,000.00 MXN</span></div>
+        <div class="kv-row"><span class="kv-k">年费</span><span class="kv-v" style="color:#008057;">无年费 (Sin anualidad)</span></div>
+        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+        <div class="kv-row"><span class="kv-k">每月账单日</span><span class="kv-v">每月 10 日*</span></div>
+        <div class="kv-row"><span class="kv-k">最后还款日</span><span class="kv-v">每月 30 日*</span></div>
+        <div class="kv-row"><span class="kv-k">寄卡地址</span><span class="kv-v" style="max-width:190px;">${S.cc.shipAddress}</span></div>
+        <div class="u-helper">* 如遇周日或法定节假日顺延至最近工作日。</div>
+      </div>
+      <div class="u-card blue-tint">
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.cc.contractChecked?'checked':''} onchange="S.cc.contractChecked=this.checked" />
+          <span>${biInline('我已阅读并同意《信用卡合同》，并授权安全令牌电子签署。', 'Leí y acepto el Contrato de Tarjeta de Crédito.')}</span>
+        </label>
+      </div>
+      <button class="u-btn primary" onclick="signClassicCard()">${biInline('电子签署并申领卡片', 'Pedir tarjeta')}</button>
+    `;
+  },
+
+  // -------- GUARANTEED CARD TCG BRANCH --------
+  tcg_onboarding() {
+    return `
+      <span class="badge coral">降级承接 · 担保信用卡 TCG · 第 G1 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('为你提供担保信用卡邀约', 'Te ofrecemos nuestra Tarjeta de crédito Garantizada')}</h2>
+      <p class="p-sub">${bi('经典卡暂未命中时无缝承接，帮助你低门槛建立信用记录。', 'Ideal para mejorar tu historial crediticio y acceder a mejores oportunidades.')}</p>
+      <div class="vcard tcg">
+        <div style="display:flex;justify-content:space-between;"><strong>Ualá 担保卡</strong><span>冻结等额保证金</span></div>
+        <div style="font-size:21px;font-weight:900;margin:16px 0 10px;">$500 ~ $10,000 MXN 自选额度</div>
+        <div class="vcard-meta"><span>免发卡费/年费</span><span>满 6 个月有机会退还保证金</span></div>
+      </div>
+      <div class="u-card amber-tint">
+        <div style="font-size:12.5px;line-height:1.65;color:#78350F;">
+          1. 自定信用额度，账户内<strong>等额冻结作为保证金</strong>；<br/>
+          2. <strong>按时还款满 6 个月，有机会退还保证金并保留用卡</strong>；<br/>
+          3. 保证金冻结期间<strong>照常享受年化收益</strong>，且卡片享免息分期 MSI。
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="u-btn primary" onclick="startTcgRequest()">${biInline('开始申请担保卡', 'Solicitar la tarjeta')}</button>
+        <button class="u-btn ghost" onclick="go('home',false)">${biInline('稍后再说', 'Más tarde')}</button>
+      </div>
+    `;
+  },
+
+  tcg_min_balance() {
+    return `
+      <div style="text-align:center;padding:18px 8px;">
+        <div style="font-size:48px;margin-bottom:8px;">🪙</div>
+        <h2 class="p-title">${bi('请先充值以达到最低保证金', 'Agrega dinero para pedir tu tarjeta')}</h2>
+        <p class="p-sub">${bi('申请担保卡至少需要留存 $500.00 MXN 作为保证金。当前余额：' + fmtMoney(S.balance), 'Para obtener una tarjeta debes dejar una garantía de al menos $500 pesos.')}</p>
+      </div>
+      <div class="u-card blue-tint">
+        <div style="font-size:12.5px;line-height:1.6;color:#1E3A8A;">
+          • 通过 CLABE 银行转账或现金存入 Ualá 账户；<br/>
+          • 完成后在首页「我的卡片」再次选择申领担保卡即可续办。
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="u-btn primary" onclick="S.balance+=5000;addLog('模拟充值 +$5,000.00 MXN，已满足最低保证金门槛','ok');showToast('已模拟到账 +$5,000');go('tcg_limit')">模拟充值 +$5,000 并继续</button>
+        <button class="u-btn secondary" onclick="go('home',false)">${biInline('稍后再说，回首页', 'Más tarde')}</button>
+      </div>
+    `;
+  },
+
+  tcg_limit() {
+    return `
+      <span class="badge coral">担保信用卡 TCG · 第 G2 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('自定你的信用额度', 'Define tu línea de crédito')}</h2>
+      <p class="p-sub">${bi('即你须冻结作为保证金的金额；确定后不可修改。', 'Una vez establecida no podrás modificarla.')}</p>
+      <div class="u-card">
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+          <span>当前 Ualá 可用余额：</span>
+          <strong style="color:${S.balance>=S.cc.tcgChosenLimit?'#008057':'#CA2B2B'};">${fmtMoney(S.balance)}</strong>
+        </div>
+        <div style="font-size:30px;font-weight:900;color:#3564FD;margin:10px 0 4px;" id="tcgLimitDisplay">${fmtInt(S.cc.tcgChosenLimit)}</div>
+        <input class="u-range" type="range" min="500" max="10000" step="100" value="${S.cc.tcgChosenLimit}" oninput="S.cc.tcgChosenLimit=Number(this.value);document.getElementById('tcgLimitDisplay').textContent=fmtInt(this.value);document.getElementById('tcgDepDisplay').textContent=fmtMoney(this.value);" />
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748B;"><span>$500 最低</span><span>$10,000 最高</span></div>
+        <div class="kv-row" style="margin-top:10px;">
+          <span class="kv-k">需冻结等额保证金</span>
+          <span class="kv-v" id="tcgDepDisplay">${fmtMoney(S.cc.tcgChosenLimit)}</span>
+        </div>
+        <div class="u-helper">小贴士：可在右侧面板把余额切为「$1,200」体验余额不足三向挽回页。</div>
+      </div>
+      <button class="u-btn primary" onclick="checkTcgLimitBalance()">${biInline('继续并确认冻结保证金', 'Continuar')}</button>
+    `;
+  },
+
+  tcg_insufficient() {
+    return `
+      <div style="text-align:center;margin:10px 0 12px;">
+        <div style="font-size:48px;margin-bottom:8px;">⚠️</div>
+        <h2 class="p-title">${bi('账户可用余额不足', 'No tienes saldo suficiente')}</h2>
+        <p class="p-sub">${bi(`你选择的额度为 ${fmtMoney(S.cc.tcgChosenLimit)}，但账户当前只有 ${fmtMoney(S.balance)}。`, `Elegiste ${fmtMoney(S.cc.tcgChosenLimit)}, pero solo tienes ${fmtMoney(S.balance)}.`)}</p>
+      </div>
+      <div class="u-card amber-tint">
+        <div style="font-size:12.5px;color:#78350F;font-weight:700;margin-bottom:4px;">三向防流失挽回方案：</div>
+        <div style="font-size:12px;color:#78350F;line-height:1.45;">不用直接放弃！你可以立即补差充值、返回调低额度，或保留进度稍后再办。</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button class="u-btn primary" onclick="S.balance+=5000;addLog('担保卡挽回 ①：模拟充值 +$5,000 到账，当前余额 '+fmtMoney(S.balance),'ok');showToast('充值 +$5,000 已到账');go('tcg_limit')">① 去充值（模拟 CLABE 到账 +$5,000）</button>
+        <button class="u-btn secondary" onclick="S.cc.tcgChosenLimit=Math.max(500,Math.floor(S.balance/100)*100);addLog('担保卡挽回 ②：返回调低信用额度至 '+fmtInt(S.cc.tcgChosenLimit),'info');go('tcg_limit')">② 调低信用额度（重选不超过余额）</button>
+        <button class="u-btn ghost" onclick="addLog('担保卡挽回 ③：选择稍后再办，保留指引回首页','info');go('home',false)">③ 稍后再办（回首页）</button>
+      </div>
+    `;
+  },
+
+  tcg_user_data() {
+    return `
+      <span class="badge coral">担保信用卡 TCG · 第 G4 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('核对你的个人与证件信息', 'Confirma tus datos personales')}</h2>
+      <p class="p-sub">${bi('以上资料将正式写入你的信用卡合同，如需修改请联系客服。', 'Esta información será incluida en el contrato de tu tarjeta.')}</p>
+      <div class="u-card">
+        <div class="kv-row"><span class="kv-k">姓名</span><span class="kv-v">${S.user.firstName} ${S.user.lastName1}</span></div>
+        <div class="kv-row"><span class="kv-k">CURP</span><span class="kv-v">${S.user.curp}</span></div>
+        <div class="kv-row"><span class="kv-k">RFC</span><span class="kv-v">${S.user.rfc}</span></div>
+        <div class="kv-row"><span class="kv-k">住址</span><span class="kv-v" style="max-width:190px;">${S.user.addressStreet}, ${S.user.addressColony}</span></div>
+      </div>
+      <div class="u-card amber-tint">
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.cc.tcgAddressConfirmed?'checked':''} onchange="S.cc.tcgAddressConfirmed=this.checked" />
+          <span>${biInline('我确认上述住址与我的官方证件（INE）一致。', 'Confirmo que mi domicilio corresponde al de mi identificación oficial.')}</span>
+        </label>
+      </div>
+      <button class="u-btn primary" onclick="if(!S.cc.tcgAddressConfirmed){showToast('必须勾选确认住址与证件一致');addLog('⛔ 担保卡 G4：未勾选住址确认，硬拦截','block');return;}go('tcg_summary')">${biInline('确认信息并看完整摘要', 'Confirmo los datos')}</button>
+    `;
+  },
+
+  tcg_summary() {
+    return `
+      <span class="badge coral">担保信用卡 TCG · 第 G5 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('核对申请摘要并签署合同', 'Revisa tu solicitud y firma tu contrato')}</h2>
+      <div class="u-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="font-size:13px;">① 卡片详情</strong>
+          <button class="inline-link" style="font-size:11.5px;" onclick="go('tcg_limit')">修改额度</button>
+        </div>
+        <div class="kv-row"><span class="kv-k">信用额度</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
+        <div class="kv-row"><span class="kv-k">冻结保证金</span><span class="kv-v">${fmtMoney(S.cc.tcgChosenLimit)}</span></div>
+        <div class="kv-row"><span class="kv-k">账单日 / 还款日</span><span class="kv-v">每月 10 日 / 30 日</span></div>
+      </div>
+      <div class="u-card">
+        <strong style="font-size:13px;display:block;margin-bottom:4px;">② 逾期息费（仅未按时还款适用）</strong>
+        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">58.00%</span></div>
+        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">76.2%</span></div>
+      </div>
+      <div class="u-card green-tint">
+        <strong style="font-size:13px;color:#065F46;display:block;margin-bottom:4px;">③ 保证金在押收益</strong>
+        <div class="kv-row"><span class="kv-k">保证金年化收益率（示例）</span><span class="kv-v" style="color:#008057;">12.00%</span></div>
+        <div class="kv-row"><span class="kv-k">名义 GAT / 实际 GAT（示例）</span><span class="kv-v">12.68% / 8.32%</span></div>
+      </div>
+      <div class="u-card ${S.cfg.gpsAllowed?'blue-tint':'red-tint'}">
+        <div style="font-size:12px;margin-bottom:8px;font-weight:700;">${S.cfg.gpsAllowed?'📍 地理定位校验已通过':'❌ 定位权限被拒绝（请于右侧开启定位）'}</div>
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.cc.contractChecked?'checked':''} onchange="S.cc.contractChecked=this.checked" />
+          <span>${biInline('我已阅读并同意《信用卡合同》，并确认冻结保证金与电子签署。', 'Acepto que leí el Contrato de tarjeta de crédito.')}</span>
+        </label>
+      </div>
+      <button class="u-btn emerald" onclick="signGuaranteedCard()">${biInline('冻结保证金并签署发卡', 'Solicitar la tarjeta')}</button>
+    `;
+  },
+
+  cc_reject() {
+    const isLimit = S.cfg.pathBResult === 'LIMIT_24H';
+    return `
+      <div style="text-align:center;padding:30px 10px;">
+        <div style="font-size:52px;margin-bottom:12px;">${isLimit?'⏱️':'🛑'}</div>
+        <h2 class="p-title">${isLimit?bi('已达今日申请尝试上限','Alcanzaste el límite diario de intentos'):bi('当前暂不符合发卡要求','Por ahora, no puedes obtener la tarjeta')}</h2>
+        <p class="p-sub">${isLimit?bi('出于风控保护，请于 24 小时后再试。','Vuelve a pedir tu tarjeta dentro de 24 hs.'):bi('建议持续使用 Ualá 存款账户积累财务往来后再申请。','Tu perfil no cumple con los requisitos en este momento.')}</p>
+        <button class="u-btn primary" onclick="go('home',false)">${biInline('返回首页', 'Ir al inicio')}</button>
+      </div>
+    `;
+  },
+
+  cc_success() {
+    const isTdc = S.cc.type === 'TDC';
+    return `
+      <div style="text-align:center;padding:18px 8px 12px;">
+        <div style="font-size:52px;margin-bottom:8px;">🎉</div>
+        <h2 class="p-title">${isTdc?bi('太棒了！你的信用卡已在路上','¡Ya quedó! Tu tarjeta va en camino'):bi('你的担保信用卡已获批发卡','Tu Tarjeta Garantizada está en camino')}</h2>
+        <p class="p-sub">${bi('好消息：不必等实体卡到达，今天就可以直接用虚拟卡线上消费！','Ya puedes usar tu Tarjeta virtual para compras en línea.')}</p>
+      </div>
+      <div class="vcard ${isTdc?'tdc':'tcg'}">
+        <div style="display:flex;justify-content:space-between;"><strong>Ualá ${isTdc?'经典卡':'担保卡'}（虚拟卡已激活）</strong><span>Mastercard</span></div>
+        <div class="vcard-num">5492 •••• •••• ${isTdc?'8821':'4416'}</div>
+        <div class="vcard-meta"><span>额度 ${fmtMoney(S.cc.limit)}</span><span>CVV 可随时查看</span></div>
+      </div>
+      ${!isTdc ? `<div class="u-card green-tint" style="font-size:12.5px;color:#065F46;">✓ 已从账户划扣并冻结保证金 ${fmtMoney(S.cc.limit)}，冻结期照常计息；按时还款 6 个月有机会退还保证金。</div>`:''}
+      <button class="u-btn primary" onclick="go('cc_dashboard',false)">${biInline('前往我的虚拟信用卡 / 激活管理', 'Ir a mi Tarjeta virtual')}</button>
+    `;
+  },
+
+  // -------- UNIFIED CARD DASHBOARD & ACTIVATION --------
+  cc_dashboard() {
+    if (!S.cc.owned) {
+      return `
+        <h2 class="p-title">${bi('我的信用卡', 'Mis tarjetas')}</h2>
+        <div class="u-card purple-tint">
+          <div style="font-size:14px;font-weight:800;color:#5B21B6;margin-bottom:6px;">你尚未持有 Ualá 信用卡</div>
+          <p class="p-sub" style="margin-bottom:10px;">支持免年费经典卡（TDC）与保证金计息担保卡（TCG），批卡即享虚拟卡。</p>
+          <button class="u-btn primary" onclick="S.cc.sicChecked=false;go('cc_sic')">${biInline('立即申请信用卡', 'Solicitar tarjeta de crédito')}</button>
+        </div>`;
+    }
+    const isTdc = S.cc.type === 'TDC';
+    const tl = ['卡片制作中', '物流已揽收', '正在派送中', '已送达'];
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="p-title" style="margin:0;">${isTdc?'经典信用卡':'担保信用卡'}</h2>
+        <span class="badge ${S.cc.frozenCard?'red':'green'}">${S.cc.frozenCard?'已临时冻结':'正常可用'}</span>
+      </div>
+      <div class="vcard ${isTdc?'tdc':'tcg'} ${S.cc.frozenCard?'frozen':''}">
+        <div style="display:flex;justify-content:space-between;">
+          <strong>Ualá ${isTdc?'TDC':'TCG'}</strong>
+          <span>${S.cc.physicalActivated?'虚拟+实体已激活':'虚拟卡可用 · 实体待激活'}</span>
+        </div>
+        <div class="vcard-num">${S.cc.revealSensitive ? (isTdc?'5492 8130 4490 8821':'5492 6620 1184 4416') : `5492 •••• •••• ${isTdc?'8821':'4416'}`}</div>
+        <div class="vcard-meta">
+          <span>有效期 ${S.cc.revealSensitive?'08/29':'••/••'} · CVV ${S.cc.revealSensitive?'739':'•••'}</span>
+          <span>可用额度 ${fmtInt(S.cc.limit)}</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
+        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.revealSensitive=!S.cc.revealSensitive;render()">${S.cc.revealSensitive?'隐藏卡号':'查看卡号/CVV'}</button>
+        <button class="u-btn sm soft" style="width:100%;" onclick="S.cc.frozenCard=!S.cc.frozenCard;addLog(S.cc.frozenCard?'已临时冻结信用卡':'已解除信用卡冻结','info');render()">${S.cc.frozenCard?'解除冻结':'临时冻结'}</button>
+        <button class="u-btn sm soft" style="width:100%;" onclick="openNipModal()">查看/改 NIP</button>
+      </div>
+
+      <div class="u-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:13.5px;">📦 实体卡物流追踪</strong>
+          <span style="font-size:11px;color:#64748B;">运单 MX-99482103</span>
+        </div>
+        <div class="timeline">
+          ${tl.map((label,i)=>`<div class="tl-item"><span class="tl-dot ${i<S.cc.trackingStep?'done':i===S.cc.trackingStep?'active':''}">${i<S.cc.trackingStep?'✓':'•'}</span><span style="font-weight:${i===S.cc.trackingStep?'700':'400'};">${label}</span></div>`).join('')}
+        </div>
+        ${!S.cc.physicalActivated ? `<button class="u-btn primary" style="margin-top:8px;" onclick="openActivateCardModal()">${biInline('激活实体卡（扫码 / 8 位数字码）', 'Activa tu tarjeta física')}</button>` : `<div style="font-size:12.5px;color:#008057;font-weight:700;margin-top:6px;">✅ 实体卡已激活，可携 4 位 NIP 在线下门店刷卡消费。</div>`}
+      </div>
+
+      ${!isTdc ? `
+      <div class="u-card green-tint">
+        <strong style="font-size:13.5px;color:#065F46;display:block;margin-bottom:4px;">🎓 担保卡毕业退还保证金</strong>
+        <p style="font-size:12px;color:#047857;line-height:1.45;margin:0 0 10px;">当前已冻结保证金 ${fmtMoney(S.frozenGuarantee)}。按时还款满 6 个月，即可申请退还保证金并升级为常规经典卡。</p>
+        <button class="u-btn emerald" onclick="graduateTcgCard()">模拟按时还款满 6 个月 → 毕业退还保证金</button>
+      </div>` : ''}
+    `;
+  },
+
+  // -------- PERSONAL LOAN FLOW --------
+  loan_in_call_block() {
+    return `
+      <div style="text-align:center;padding:28px 12px;">
+        <div style="font-size:56px;margin-bottom:10px;">📵</div>
+        <h2 class="p-title" style="color:#B91C1C;">${bi('通话期间无法使用贷款服务', 'No es posible usar Préstamos si estás en una llamada en curso')}</h2>
+        <p class="p-sub">${bi('出于安全保护（防电信语音诱导诈骗），本节点在你挂断电话前已硬性阻断。', 'Por seguridad, esta opción se deshabilita mientras estás en una llamada telefónica.')}</p>
+        <div class="u-card red-tint" style="text-align:left;font-size:12.5px;color:#7F1D1D;line-height:1.5;">
+          🛡️ <strong>双节点防电诈机制</strong>：Ualá 在「进入贷款专区」和「点击签约放款」两个时刻都会检测是否处于通话中。
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="u-btn primary" onclick="toggleInCall(false);enterLoansEntry()">挂断模拟通话并重新进入</button>
+          <button class="u-btn secondary" onclick="go('home',false)">${biInline('返回首页', 'Ir al inicio')}</button>
+        </div>
+      </div>
+    `;
+  },
+
+  loan_home() {
+    const elig = S.cfg.loanEligibility;
+    let heroCard = '';
+    if (elig === 'NOT_ELIGIBLE') {
+      heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('暂未开放贷款额度','Todavía no tenés opciones de crédito')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('建议多使用账户收付和消费积累财务记录，系统将持续评估开放。','Antes, es necesario crear un historial financiero.')}</p></div>`;
+    } else if (elig === 'OVERDUE') {
+      heroCard = `<div class="u-card red-tint"><h3 class="p-title" style="font-size:16px;color:#B91C1C;">逾期锁定 · 请先结清欠款</h3><p class="p-sub" style="margin-bottom:10px;">${bi('结清当前逾期金额后方可重新测算可借额度。','Para saber cuánto puedes pedir tienes que ponerte al día.')}</p><button class="u-btn danger" onclick="S.balance+=2000;addLog('模拟充值 +$2,000 用于结清逾期','ok');showToast('已模拟充值 +$2,000')">${biInline('立即充值', 'Ingresar dinero')}</button></div>`;
+    } else if (elig === 'DEVICE_COOLING') {
+      heroCard = `<div class="u-card blue-tint"><h3 class="p-title" style="font-size:16px;">换机安全保护期</h3><p class="p-sub" style="margin-bottom:0;">${bi('检测到近期更换新设备，系统正在重新评估你的信贷选项，暂屏蔽试算入口。','Estamos revisando opciones de crédito para tu perfil.')}</p></div>`;
+    } else if (elig === 'LIMIT_FULL') {
+      heroCard = `<div class="u-card amber-tint"><h3 class="p-title" style="font-size:16px;">${bi('可用额度已用尽','Alcanzaste tu límite disponible')}</h3><p class="p-sub" style="margin-bottom:0;">${bi('结清现有在途分期后，可再次申请新贷款。','Si tienes mensualidades activas, podrías solicitarlo al terminar de pagarlas.')}</p></div>`;
+    } else {
+      const offerAmt = elig === 'FIXED' ? 6000 : 15000;
+      heroCard = `
+        <div class="balance-card" style="background:linear-gradient(135deg,#006644 0%,#008057 58%,#3CC890 100%);box-shadow:0 12px 24px rgba(0,128,87,0.24);">
+          <div class="bal-top"><span>${biInline('当前可借额度（示例）','Puedes pedir:')}</span><span class="badge" style="background:rgba(255,255,255,0.22);color:#fff;">${elig==='FIXED'?'唯一固定额':'自由区间'}</span></div>
+          <div class="bal-amount">${fmtMoney(offerAmt)}</div>
+          <button class="u-btn" style="background:#FFFFFF;color:#008057;" onclick="startLoanApplication()">${biInline('开始试算并申请贷款', 'Simular préstamo')}</button>
+        </div>`;
+    }
+
+    const list = S.loan.tab === 'active' ? S.loan.activeLoans : S.loan.closedLoans;
+    return `
+      ${heroCard}
+      <div class="tab-bar">
+        <button class="${S.loan.tab==='active'?'active':''}" onclick="S.loan.tab='active';render()">${biInline(`在途贷款 (${S.loan.activeLoans.length})`, 'En curso')}</button>
+        <button class="${S.loan.tab==='closed'?'active':''}" onclick="S.loan.tab='closed';render()">${biInline(`已结清 (${S.loan.closedLoans.length})`, 'Finalizados')}</button>
+      </div>
+      ${list.length === 0 ? `<div class="u-card" style="text-align:center;color:#64748B;font-size:13px;padding:22px;">暂无${S.loan.tab==='active'?'在途':'已结清'}贷款记录</div>` :
+        list.map(l => `
+          <div class="u-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <strong>${fmtMoney(l.amount)} · ${l.term} 期</strong>
+              <span class="badge ${l.status==='已结清'?'blue':'green'}">${l.status}</span>
+            </div>
+            <div style="font-size:12px;color:#555555;">月供约 ${fmtMoney(l.monthly)} · ${l.payDay ? `每月 ${l.payDay} 日自动扣款` : `结清日 ${l.date}`}</div>
+          </div>
+        `).join('')}
+    `;
+  },
+
+  loan_sic() {
+    return `
+      <span class="badge green">个人贷款 · 第 L2 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('授权查询信用记录', 'Autoriza la consulta a tu historial crediticio')}</h2>
+      <p class="p-sub">${bi('我们需要核验你的征信情况以确认最终可借额度。', 'Lo necesitamos para saber si puedes pedir un préstamo.')}</p>
+      <div class="u-card green-tint">
+        <label class="u-check" style="margin-bottom:0;">
+          <input type="checkbox" ${S.loan.sicChecked?'checked':''} onchange="S.loan.sicChecked=this.checked" />
+          <span>${biInline('我已阅读并同意授权查询墨西哥征信机构（SIC）。', 'He leído y acepto la consulta a las Sociedades de Información Crediticia.')}</span>
+        </label>
+      </div>
+      <button class="u-btn emerald" onclick="if(!S.loan.sicChecked){showToast('请先勾选征信查询授权');return;}addLog('贷款 L2：已授权查询 SIC 征信','info');go('loan_otp')">${biInline('同意并继续', 'Continuar')}</button>
+    `;
+  },
+
+  loan_otp() {
+    return `
+      <span class="badge green">个人贷款 · 第 L3 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('输入短信验证码（NIP）', `Ingresa el código que te enviamos al ****${S.user.phone.slice(-4)}`)}</h2>
+      <p class="p-sub">${bi('确认本人意愿并同步完成征信查询校验。', 'Esto nos ayuda a confirmar tu identidad y consultar tu historial.')}</p>
+      <div class="u-card">
+        <div class="u-field">
+          <label class="u-label">6 位短信验证码</label>
+          <input class="u-input" maxlength="6" value="${S.loan.otp}" oninput="S.loan.otp=this.value" />
+        </div>
+        <button class="u-btn sm soft" onclick="openLoanOtpLimitModal()">演练：触发单日验证超次锁定</button>
+      </div>
+      <button class="u-btn emerald" onclick="addLog('贷款 L3：短信验证码（NIP）核验通过','ok');go('loan_location')">${biInline('验证并继续', 'Continuar')}</button>
+    `;
+  },
+
+  loan_location() {
+    return `
+      <span class="badge amber">个人贷款 · 第 L4 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('监管要求：允许获取你的位置', 'Permite el acceso a tu ubicación')}</h2>
+      <div class="u-card ${S.cfg.gpsAllowed?'green-tint':'red-tint'}">
+        <div style="font-size:13px;font-weight:700;margin-bottom:5px;">
+          ${S.cfg.gpsAllowed?'✅ 已获得精准地理定位':'❌ 未获定位权限，已硬阻断'}
+        </div>
+        <div style="font-size:12.5px;line-height:1.45;">
+          ${bi('依据墨西哥金融监管要求，进入贷款试算前必须验证位置。', 'Por regulación, necesitamos conocer tu ubicación antes de avanzar.')}
+        </div>
+      </div>
+      <button class="u-btn emerald" onclick="if(!S.cfg.gpsAllowed){showToast('拒绝定位，硬阻断无法试算');addLog('⛔ 贷款 L4：定位权限未开，硬阻断','block');return;}enterLoanSimulator()">${S.cfg.gpsAllowed?biInline('进入贷款试算器','Dar permiso y continuar'):biInline('重试定位','Reintentar')}</button>
+    `;
+  },
+
+  loan_simulator() {
+    const isFixed = S.cfg.loanEligibility === 'FIXED';
+    if (isFixed) S.loan.amount = 6000;
+    if (S.cfg.hasExistingLoan) S.loan.payDay = 15;
+    const c = calcLoan(S.loan.amount, S.loan.term);
+    return `
+      <span class="badge green">个人贷款 · 第 L5~L6 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('你希望借多少钱？', '¿Cuánto dinero quieres pedir?')}</h2>
+      <div class="u-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12px;color:#555;">${isFixed?'🔒 系统锁定唯一固定可借额':'可借区间：$1,000 ~ $15,000 MXN'}</span>
+          ${isFixed?`<span class="badge amber">不可改额</span>`:''}
+        </div>
+        <div style="font-size:32px;font-weight:900;color:#008057;margin:6px 0;" id="loanAmtDisplay">${fmtInt(S.loan.amount)}</div>
+        <input class="u-range" type="range" min="1000" max="15000" step="500" value="${S.loan.amount}" ${isFixed?'disabled':''} oninput="onLoanAmtChange(this.value)" />
+        ${!isFixed ? `<div class="chip-row">${[3000,6000,10000,15000].map(a=>`<button class="u-chip ${S.loan.amount===a?'active':''}" onclick="S.loan.amount=${a};render()">${fmtInt(a)}</button>`).join('')}</div>`:''}
+      </div>
+
+      <div class="u-card">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">${bi('选择分期期数（月）', '¿A qué plazo quieres pagarlo?')}</div>
+        <div class="chip-row">
+          ${[3,6,9,12,18].map(t=>`<button class="u-chip ${S.loan.term===t?'active':''}" onclick="S.loan.term=${t};render()">${t} 期</button>`).join('')}
+        </div>
+        <div style="font-size:13px;font-weight:700;margin:10px 0 6px;">${bi('每月希望哪天还款？', '¿Qué día de cada mes prefieres pagar?')}</div>
+        <div class="chip-row">
+          ${[5,10,15,20,25].map(d=>`<button class="u-chip ${S.loan.payDay===d?'active':''}" ${S.cfg.hasExistingLoan&&d!==15?'disabled style="opacity:0.4;"':''} onclick="S.loan.payDay=${d};render()">每月 ${d} 日</button>`).join('')}
+        </div>
+        ${S.cfg.hasExistingLoan ? `<div style="font-size:11.5px;color:#1E40AF;background:#EFF6FF;padding:7px 9px;border-radius:8px;margin-top:6px;">🔗 已自动对齐你在途贷款的扣款日（每月 15 日），避免多日期漏还。</div>`:''}
+      </div>
+
+      <div class="u-card green-tint">
+        <div class="kv-row"><span class="kv-k">预估月供（含税示例）</span><span class="kv-v" style="font-size:17px;color:#008057;">${fmtMoney(c.pmt)}</span></div>
+        <div class="kv-row"><span class="kv-k">固定年利率 / CAT 不含 IVA（示例）</span><span class="kv-v">${c.annualRatePct} / ${c.catPct}</span></div>
+        <button class="u-btn ghost" style="padding:4px 0 0;color:#008057;" onclick="go('loan_plan')">${biInline('查看逐期还款计划表 ›', 'Consultar plan de pago ›')}</button>
+      </div>
+      <button class="u-btn emerald" onclick="go('loan_summary')">${biInline('核对贷款详情摘要', 'Revisar detalles del préstamo')}</button>
+    `;
+  },
+
+  loan_plan() {
+    const c = calcLoan(S.loan.amount, S.loan.term);
+    let rows = '';
+    for (let i = 1; i <= S.loan.term; i++) {
+      const m = new Date(2027, i - 1, S.loan.payDay);
+      const due = `${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}-${String(m.getDate()).padStart(2,'0')}`;
+      const amt = i === 1 ? Math.round((c.pmt * 1.03) * 100) / 100 : c.pmt;
+      rows += `<div class="plan-row"><div><strong>第 ${i} 期</strong><div style="font-size:11px;color:#64748B;">到期 ${due}</div></div><strong>${fmtMoney(amt)}</strong></div>`;
+    }
+    return `
+      <h2 class="p-title">${bi('逐期还款计划', 'Plan de pago')}</h2>
+      <div class="u-card amber-tint" style="font-size:12px;color:#78350F;line-height:1.45;">
+        合规说明：若第 1 期月供与其他期金额略有差异，是由于放款日至首个还款日之间的实际计息天数不同所致。
+      </div>
+      <div class="u-card" style="padding:4px 12px;">
+        ${rows}
+        <div class="plan-row" style="background:#F0FDF4;border-radius:8px;margin:6px 0;"><strong>总还款额（示例）</strong><strong style="color:#008057;">${fmtMoney(c.totalPay)}</strong></div>
+      </div>
+      <button class="u-btn emerald" onclick="go('loan_simulator')">${biInline('返回试算器', 'Volver al simulador')}</button>
+    `;
+  },
+
+  loan_summary() {
+    const c = calcLoan(S.loan.amount, S.loan.term);
+    return `
+      <span class="badge green">个人贷款 · 第 L8 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('核对你的贷款详情摘要', 'Revisa el detalle del préstamo')}</h2>
+      <div class="u-card">
+        <div class="kv-row"><span class="kv-k">借款本金</span><span class="kv-v">${fmtMoney(S.loan.amount)}</span></div>
+        <div class="kv-row"><span class="kv-k">分期期数</span><span class="kv-v">${S.loan.term} 个月</span></div>
+        <div class="kv-row"><span class="kv-k">每月自动扣款日</span><span class="kv-v">每月 ${S.loan.payDay} 日</span></div>
+        <div class="kv-row"><span class="kv-k">预估月供</span><span class="kv-v">${fmtMoney(c.pmt)}</span></div>
+        <div class="kv-row"><span class="kv-k">固定年利率（示例）</span><span class="kv-v">${c.annualRatePct}</span></div>
+        <div class="kv-row"><span class="kv-k">CAT 不含 IVA（示例）</span><span class="kv-v">${c.catPct}</span></div>
+        <div class="kv-row"><span class="kv-k">总利息 / 16% IVA</span><span class="kv-v">${fmtMoney(c.totalInterest)} / ${fmtMoney(c.totalIva)}</span></div>
+        <div class="kv-row"><span class="kv-k">总还款额（示例）</span><span class="kv-v" style="color:#008057;font-size:15.5px;">${fmtMoney(c.totalPay)}</span></div>
+      </div>
+      <button class="u-btn emerald" onclick="go('loan_contract')">${biInline('无误，前往签约', 'Continuar')}</button>
+    `;
+  },
+
+  loan_contract() {
+    return `
+      <span class="badge red">个人贷款 · 第 L9~L10 步</span>
+      <h2 class="p-title" style="margin-top:8px;">${bi('补充收入来源并签署合同', 'Completa los datos y firma el contrato')}</h2>
+      <div class="u-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="font-size:12.5px;">已预填居住地址</strong>
+          <button class="inline-link" style="font-size:11.5px;color:#CA2B2B;" onclick="showToast('已记录「地址信息有误」反馈，可联系客服更正');addLog('贷款 L9：用户点击「信息有误」','warn')">信息有误</button>
+        </div>
+        <div style="font-size:12px;color:#475569;line-height:1.45;">${S.user.addressStreet} · ${S.user.addressColony} · CP ${S.user.addressZip}</div>
+      </div>
+      <div class="u-card">
+        <div class="u-field" style="margin-bottom:0;">
+          <label class="u-label">收入来源（必选）</label>
+          <select class="u-select" onchange="S.loan.incomeSource=this.value">
+            <option value="">请选择你的收入来源…</option>
+            <option ${S.loan.incomeSource==='受薪雇员'?'selected':''}>受薪雇员</option>
+            <option ${S.loan.incomeSource==='自由职业'?'selected':''}>自由职业</option>
+            <option ${S.loan.incomeSource==='个体商户'?'selected':''}>个体商户</option>
+            <option ${S.loan.incomeSource==='家庭汇款'?'selected':''}>家庭汇款</option>
+            <option ${S.loan.incomeSource==='退休金'?'selected':''}>退休金</option>
+          </select>
+        </div>
+      </div>
+      <div class="u-card blue-tint">
+        <label class="u-check" style="margin-bottom:8px;">
+          <input type="checkbox" ${S.loan.contractChecked?'checked':''} onchange="S.loan.contractChecked=this.checked" />
+          <span>${biInline('我已阅读并同意《个人贷款合同》', 'He leído y acepto el Contrato del préstamo.')}</span>
+        </label>
+        <div style="font-size:11.5px;color:#1E3A8A;line-height:1.4;">
+          点击「申请贷款」即表示正式申贷，并<strong>授权每月从你的 Ualá 银行账户自动扣划应付分期款</strong>。
+        </div>
+      </div>
+      <div class="u-helper" style="text-align:center;color:#B91C1C;margin-bottom:8px;">🛡️ 点击瞬间将二次校验通话状态（可先点右侧「模拟通话中」测试拦截）</div>
+      <button class="u-btn emerald" onclick="submitLoanContract()">${biInline('申请贷款并放款', 'Pedir préstamo')}</button>
+    `;
+  },
+
+  loan_result() {
+    const isUala = S.cfg.disburseChannel === 'UALA';
+    const d = S.loan.lastDisbursed || { amount: S.loan.amount, term: S.loan.term, payDay: S.loan.payDay };
+    return `
+      <div style="text-align:center;padding:20px 8px;">
+        <div style="font-size:56px;margin-bottom:10px;">${isUala?'💸':'🏦'}</div>
+        <h2 class="p-title">${isUala?bi('搞定了，钱已是你的！','¡Listo, el dinero es tuyo!'):bi('搞定了，24 小时内到账！','¡Listo, en 24 hs tendrás el dinero!')}</h2>
+        <p class="p-sub">${isUala?bi('数分钟内即可在你的 Ualá 账户中查看到账金额（原型已实时入账）。','En minutos encontrarás el monto en tu Cuenta Ualá.'):bi('将在 24 个工作小时内打入你申报的本人名下他行账户。','Te depositaremos en la cuenta declarada dentro de las próximas 24 horas hábiles.')}</p>
+      </div>
+      <div class="u-card green-tint">
+        <div class="kv-row"><span class="kv-k">放款金额</span><span class="kv-v" style="color:#008057;">${fmtMoney(d.amount)}</span></div>
+        <div class="kv-row"><span class="kv-k">分期 / 扣款日</span><span class="kv-v">${d.term} 期 · 每月 ${d.payDay} 日自动扣款</span></div>
+        <div class="kv-row"><span class="kv-k">当前 Ualá 可用余额</span><span class="kv-v">${fmtMoney(S.balance)}</span></div>
+      </div>
+      <button class="u-btn primary" onclick="go('home',false)">${biInline('返回首页查看余额', 'Ir al inicio')}</button>
+    `;
+  }
+};
+
+// ===================== ACTION HANDLERS =====================
+function startNewSignup() {
+  S.regStatus = 'NONE';
+  S.emailVerified = false;
+  S.emailSent = false;
+  addLog('开始新户注册流程（第 2 步邮箱与合规须知）', 'info');
+  go('signup_email');
+}
+
+function submitSignupEmail() {
+  const email = (S.user.email || '').trim();
+  const p1 = document.getElementById('chkPrivacy').checked;
+  const p2 = document.getElementById('chkTerms').checked;
+  const p3 = document.getElementById('chkGeoNotice').checked;
+  const err = document.getElementById('emailErrBox');
+  if (!email.includes('@') || !email.includes('.')) {
+    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">请输入有效的电子邮箱地址。</div>`;
+    return;
+  }
+  if (!p1 || !p2 || !p3) {
+    err.innerHTML = `<div class="u-error" style="margin-bottom:10px;">请勾选全部 3 项合规声明后再继续。</div>`;
+    return;
+  }
+  S.regStatus = 'EMAIL_UNVERIFIED';
+  S.emailVerified = false;
+  S.emailSent = true;
+  addLog(`第 2 步：已向 ${email} 发送验证邮件`, 'info');
+  go('signup_email_verify');
+}
+
+function confirmEmailVerified() {
+  if (!S.emailVerified) {
+    showToast('尚未点击邮件验证链接，请先点上方「模拟点击验证链接」');
+    addLog('⛔ 拦截：邮箱尚未验证，禁止进入设密页', 'block');
+    return;
+  }
+  addLog('✅ 邮箱验证通过，进入第 3 步创建登录密码', 'ok');
+  go('signup_password');
+}
+
+function resendEmail() {
+  if (S.resendCountdown > 0) return;
+  S.resendCountdown = 30;
+  addLog(`已重发验证邮件至 ${S.user.email}`, 'info');
+  showToast('验证邮件已重发');
+  clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    S.resendCountdown -= 1;
+    if (S.resendCountdown <= 0) clearInterval(resendTimer);
+    if (S.screen === 'signup_email_verify') render();
+  }, 1000);
+  render();
+}
+
+function openChangeEmailModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">${biInline('确认更换注册邮箱？','¿Quieres cambiar tu email?')}</h3>
+    <p class="p-sub">${biInline('请注意：更换邮箱将清空前面进度，你需要重新填写新邮箱和密码、从头开始注册。','Al cambiarlo, comenzarás de nuevo tu registro escribiendo otro email y contraseña.')}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="u-btn danger" onclick="closeModal();S.emailVerified=false;S.regStatus='NONE';addLog('用户确认更换邮箱，清空进度返回重填','warn');go('signup_email',false)">确认更换并重来</button>
+      <button class="u-btn secondary" onclick="closeModal()">取消</button>
+    </div>
+  `, true);
+}
+
+function checkPwRules(pw) {
+  const hasSeq = /(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|cdef|defg|efgh|fghi)/i.test(pw);
+  const hasRep = /(.)\1{2,}/.test(pw);
+  const hasBrand = /uala|belanea|undostres/i.test(pw);
+  return [
+    { label: '长度至少 8 位', ok: pw.length >= 8 },
+    { label: '包含至少 1 个大写字母、1 个数字、1 个符号', ok: /[A-Z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9\s]/.test(pw) },
+    { label: '不包含空格', ok: !/\s/.test(pw) },
+    { label: '不含连续数字或字母（如 1234 / abcd）', ok: !hasSeq },
+    { label: '不含重复字符（如 aaa / 111）及品牌词（Ualá）', ok: !hasRep && !hasBrand }
+  ];
+}
+function renderPwRulesHtml(rules) {
+  return rules.map(r => `<div class="rule-item ${r.ok?'ok':'bad'}"><span>${r.ok?'✓':'✗'}</span><span>${r.label}</span></div>`).join('');
+}
+function refreshPwRules() {
+  const rules = checkPwRules(S.user.password || '');
+  const list = document.getElementById('pwRuleList');
+  const btn = document.getElementById('pwSubmitBtn');
+  if (list) list.innerHTML = renderPwRulesHtml(rules);
+  if (btn) btn.disabled = !rules.every(r => r.ok);
+}
+function submitPassword() {
+  S.regStatus = 'EMAIL_PASS_ONLY';
+  S.resumeScreen = 'signup_phone';
+  addLog('✅ 第 3 步完成：已创建邮箱+密码登录凭据（尚未完成开户，不可进首页）', 'ok');
+  go('signup_phone');
+}
+
+function submitSignupPhone() {
+  if ((S.user.phone||'').length !== 10) {
+    showToast('请输入 10 位墨西哥手机号');
+    return;
+  }
+  addLog('第 4 步：手机号短信验证通过（含开户与征信知情确认）', 'ok');
+  go('signup_id_selfie');
+}
+
+function openIvrModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">${biInline('收不到短信？语音热线兜底','Recibe el código por llamada')}</h3>
+    <p class="p-sub">请拨打免费客服热线获取语音验证码：</p>
+    <div class="u-card blue-tint" style="font-size:13px;line-height:1.7;">
+      <strong>📞 800 2888 222</strong><br/>
+      1. 接通后按 <strong>1</strong><br/>
+      2. 再按 <strong>3</strong><br/>
+      3. 最后按 <strong>5</strong>，收听验证码
+    </div>
+    <button class="u-btn primary" onclick="closeModal();addLog('已查看 IVR 语音验证码兜底指引','info')">我知道了，返回填写</button>
+  `);
+}
+
+function showCurpBlock(kind) {
+  const map = {
+    age: ['未成年硬拦截', '根据墨西哥银行法规，开户须年满 18 周岁。系统检测到出生日期不满 18 岁，直接拒绝开户。'],
+    expired: ['证件过期硬拦截', '你的身份证件已过有效期，请更换有效证件后重新发起开户。'],
+    dup: ['CURP 重复开户拦截', '该居民人口号（CURP）已关联一个 Ualá 账户，请直接使用原邮箱与密码登录。']
+  };
+  addLog(`⛔ 第 6 步触发${map[kind][0]}`, 'block');
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;color:#B91C1C;">${map[kind][0]}</h3>
+    <p class="p-sub">${map[kind][1]}</p>
+    <button class="u-btn primary" onclick="closeModal()">返回修改演练</button>
+  `, true);
+}
+
+function submitProfileSic() {
+  if (!S.user.sicConsentSignup) {
+    showToast('请先勾选 SIC 征信查询授权');
+    addLog('⛔ 第 7 步：未勾选征信查询授权，无法继续', 'block');
+    return;
+  }
+  addLog('第 7 步：个人资料与 SIC 征信查询授权完成', 'ok');
+  go('signup_tax_address');
+}
+
+function submitTaxAndAddress() {
+  if ((S.user.rfc||'').length !== 13) { showToast('RFC 须为 13 位字母数字'); return; }
+  if (!S.cfg.gpsAllowed) {
+    showToast('拒绝地理定位，无法推进开户');
+    addLog('⛔ 第 8 步：未开启地理定位权限，监管硬阻断', 'block');
+    return;
+  }
+  S.rfcCompleted = true;
+  if (S.cfg.embeddedOffer === 'NONE') {
+    addLog('第 8 步完成：本次无信用卡预授信邀约，直接进入存款户合同签署', 'info');
+    go('signup_contract');
+  } else {
+    addLog(`⚡ 第 8 步完成：触发开户内嵌直通车（命中 ${S.cfg.embeddedOffer} 预授信）！`, 'ok');
+    go('signup_preoffer');
+  }
+}
+
+function submitSignupContract() {
+  if (!S.contractDepositChecked) {
+    showToast('必须勾选《存款账户开户合同》方可继续');
+    return;
+  }
+  const hasCardOffer = S.cfg.embeddedOffer !== 'NONE';
+  if (hasCardOffer && !S.contractCardChecked) {
+    addLog('⚠️ 第 9 步：用户取消勾选信用卡，触发防流失挽留弹窗', 'warn');
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">${biInline('你即将放弃信用卡继续开户','Estás a punto de continuar sin tu Tarjeta de crédito')}</h3>
+      <p class="p-sub">${biInline('若要同步开通信用卡，请返回勾选《信用卡合同》。','Para tenerla, tienes que aceptar el Contrato de Tarjeta de crédito.')}</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="u-btn primary" onclick="S.contractCardChecked=true;closeModal();addLog('挽留成功：用户返回勾选了信用卡合同','ok');render()">${biInline('返回并接受信用卡合同','Regresar y aceptar contrato')}</button>
+        <button class="u-btn secondary" onclick="closeModal();addLog('用户放弃开户内嵌信用卡，仅开通存款户','warn');go('signup_device_pending')">${biInline('仍放弃信用卡，仅开存款户','Continuar sin tarjeta')}</button>
+      </div>
+    `, true);
+    return;
+  }
+  if (hasCardOffer && S.contractCardChecked) {
+    S.cc.owned = true;
+    S.cc.type = S.cfg.embeddedOffer;
+    S.cc.limit = S.cfg.embeddedOffer === 'TDC' ? 15000 : 3000;
+    if (S.cfg.embeddedOffer === 'TCG') {
+      S.frozenGuarantee = 3000;
+      S.balance = Math.max(0, S.balance - 3000);
+    }
+    addLog(`✅ 第 9 步：已完成「存款户 + ${S.cfg.embeddedOffer} 信用卡」同屏合签`, 'ok');
+  } else {
+    addLog('✅ 第 9 步：已完成《存款账户开户合同》签署', 'ok');
+  }
+  go('signup_device_pending');
+}
+
+function finishOnboardingPin() {
+  if ((S.user.pin1||'').length !== 6 || S.user.pin1 !== S.user.pin2) {
+    showToast('请确保两次输入的 6 位安全密码一致');
+    return;
+  }
+  S.regStatus = 'ACTIVE';
+  addLog('🎉 第 11 步完成：安全密码设置成功，正式激活 N2 账户并进入首页！', 'ok');
+  go('home', false);
+}
+
+function saveTaxRfc() {
+  if ((S.user.rfc||'').length !== 13 || (S.user.taxZip||'').length !== 5) {
+    showToast('请填写 13 位 RFC 与 5 位税务邮编');
+    return;
+  }
+  S.rfcCompleted = true;
+  addLog('✅ 税务资料（RFC）补全完成，已解锁个人贷款与账户高息收益', 'ok');
+  showToast('税务资料已保存，信贷能力已解锁');
+  go('home', false);
+}
+
+function renderBeneficiarySum() {
+  const sum = S.n4.beneficiaries.reduce((s,b)=>s+Number(b.pct||0),0);
+  const el = document.getElementById('benSumBox');
+  if (el) {
+    el.style.color = sum === 100 ? '#008057' : '#CA2B2B';
+    el.textContent = `当前占比合计：${sum}% ${sum===100?'✅ 校验通过':'❌ 必须恰好等于 100%'}`;
+  }
+}
+function submitN4Beneficiaries() {
+  const sum = S.n4.beneficiaries.reduce((s,b)=>s+Number(b.pct||0),0);
+  if (sum !== 100) {
+    showToast('受益人占比合计必须恰好为 100%');
+    addLog(`⛔ N4 升级阻断：受益人占比合计为 ${sum}%（须为 100%）`, 'block');
+    return;
+  }
+  S.n4.step = 5;
+  render();
+}
+function finishN4Upgrade() {
+  if (!S.n4.contractChecked) {
+    showToast('请勾选同意 N4 升级合同');
+    return;
+  }
+  S.accountLevel = 'N4';
+  addLog('🎉 N2 → N4 完整账户升级完成，已解除月入账上限并解锁更高授信！', 'ok');
+  showToast('恭喜！已升级为 N4 完整账户');
+  go('home', false);
+}
+
+// -------- CARDS ACTIONS --------
+function openCardsEntry() {
+  if (S.cc.owned) go('cc_dashboard', false);
+  else { S.cc.sicChecked = false; go('cc_sic'); }
+}
+function runCcPrefilter() {
+  addLog('信用卡 B2：短信验证码核验通过，执行实时预筛…', 'info');
+  go('cc_prefilter');
+  setTimeout(() => {
+    if (S.screen !== 'cc_prefilter') return;
+    const r = S.cfg.pathBResult;
+    if (r === 'TDC') { addLog('预筛通过：命中经典信用卡 TDC（$15,000）', 'ok'); go('tdc_offer', false); }
+    else if (r === 'TCG') { addLog('预筛分流：经典卡未过，自动降级推荐担保卡 TCG', 'warn'); go('tcg_onboarding', false); }
+    else if (r === 'LIMIT_24H') { addLog('⛔ 触发单日申请超次风控，锁定 24 小时', 'block'); go('cc_reject', false); }
+    else { addLog('⛔ 预筛未通过，引导返回首页', 'block'); go('cc_reject', false); }
+  }, 950);
+}
+function signClassicCard() {
+  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》'); return; }
+  S.cc.owned = true;
+  S.cc.type = 'TDC';
+  S.cc.limit = 15000;
+  S.cc.physicalActivated = false;
+  addLog('🎉 经典信用卡 TDC 安全令牌电子签约成功！虚拟卡已激活', 'ok');
+  go('cc_success', false);
+}
+function startTcgRequest() {
+  if (S.balance < 500) {
+    addLog('⛔ 担保卡 G1 门槛拦截：账户余额低于最低保证金 $500，引导先充值', 'block');
+    go('tcg_min_balance');
+  } else {
+    go('tcg_limit');
+  }
+}
+function checkTcgLimitBalance() {
+  const lim = S.cc.tcgChosenLimit;
+  if (lim > S.balance) {
+    addLog(`⚠️ 担保卡 G2 余额不足（所选 ${fmtInt(lim)} > 余额 ${fmtMoney(S.balance)}），进入三向挽回页`, 'warn');
+    go('tcg_insufficient');
+    return;
+  }
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">${biInline('确认冻结保证金','Todo listo para continuar')}</h3>
+    <p class="p-sub">我们将从你的 Ualá 账户划扣并冻结 <strong>${fmtMoney(lim)}</strong> 作为担保卡保证金；冻结期间照常计息，积累良好信用后退还。</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="u-btn primary" onclick="closeModal();addLog('担保卡 G3：用户二次确认冻结保证金 '+fmtMoney(${lim}),'info');go('tcg_user_data')">确认并继续</button>
+      <button class="u-btn secondary" onclick="closeModal()">返回修改额度</button>
+    </div>
+  `, true);
+}
+function signGuaranteedCard() {
+  if (!S.cfg.gpsAllowed) {
+    showToast('定位权限被拒绝，硬阻断无法签约');
+    addLog('⛔ 担保卡 G5：定位权限未开，硬阻断', 'block');
+    return;
+  }
+  if (!S.cc.contractChecked) { showToast('请先勾选同意《信用卡合同》'); return; }
+  const lim = S.cc.tcgChosenLimit;
+  S.balance -= lim;
+  S.frozenGuarantee += lim;
+  S.cc.owned = true;
+  S.cc.type = 'TCG';
+  S.cc.limit = lim;
+  S.cc.physicalActivated = false;
+  addLog(`🎉 担保卡 TCG 签约成功！已从余额冻结 ${fmtMoney(lim)} 保证金，虚拟卡立即可用`, 'ok');
+  go('cc_success', false);
+}
+function openActivateCardModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">激活实体信用卡</h3>
+    <p class="p-sub">请选择激活方式（卡背二维码或下方 8 位数字码）：</p>
+    <button class="u-btn primary" style="margin-bottom:10px;" onclick="S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过扫描卡背二维码激活实体卡！','ok');showToast('实体卡激活成功！');render()">📷 模拟扫描卡背二维码激活</button>
+    <div class="u-field" style="margin-bottom:8px;">
+      <label class="u-label">或者手动输入二维码下方 8 位数字码</label>
+      <input class="u-input" id="actCode8" maxlength="8" value="73819204" />
+    </div>
+    <button class="u-btn secondary" onclick="const v=document.getElementById('actCode8').value;if(v.length!==8){showToast('请输入完整 8 位数字码');return;}S.cc.physicalActivated=true;S.cc.trackingStep=3;closeModal();addLog('✅ 已通过 8 位数字码激活实体卡！','ok');showToast('实体卡激活成功！');render()">输入 8 位数字码激活</button>
+  `);
+}
+function openNipModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">消费与取现密码（NIP）</h3>
+    <div class="u-card blue-tint" style="text-align:center;">
+      <div style="font-size:12px;color:#1E40AF;">系统分配的 4 位 NIP</div>
+      <div style="font-size:34px;font-weight:900;letter-spacing:8px;color:#1E3A8A;margin:6px 0;">${S.cc.nip}</div>
+    </div>
+    <p class="p-sub" style="font-size:12px;">如需修改 NIP：App 内提交新密后，须在 <strong>24 小时内前往合作银行 ATM（桑坦德、汇丰、丰业、花旗墨西哥）</strong>做一次余额查询或取现同步生效。</p>
+    <button class="u-btn primary" onclick="closeModal()">知道了</button>
+  `);
+}
+function graduateTcgCard() {
+  const refund = S.frozenGuarantee;
+  S.balance += refund;
+  S.frozenGuarantee = 0;
+  S.cc.type = 'TDC';
+  addLog(`🎓 担保卡毕业成功！已解冻退还保证金 ${fmtMoney(refund)} 至可用余额，卡片升级为常规经典卡`, 'ok');
+  showToast(`已退还保证金 ${fmtMoney(refund)}！`);
+  render();
+}
+
+// -------- LOAN ACTIONS --------
+function enterLoansEntry() {
+  if (!S.rfcCompleted) {
+    addLog('⚠️ 贷款前置拦截：尚未补全税务资料 RFC，引导先补税', 'warn');
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">需先完善税务资料（RFC）</h3>
+      <p class="p-sub">依据墨西哥监管说明，填写完整 13 位 RFC 税务资料后方可解锁个人贷款申请。</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="u-btn primary" onclick="closeModal();go('tax_rfc')">立即去补全 RFC</button>
+        <button class="u-btn secondary" onclick="closeModal()">取消</button>
+      </div>
+    `, true);
+    return;
+  }
+  if (S.cfg.inCall) {
+    addLog('🚨 贷款入口硬拦截（防电诈）：检测到正处于通话中，禁止进入贷款专区！', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  go('loan_home', false);
+}
+function startLoanApplication() {
+  if (S.cfg.inCall) {
+    addLog('🚨 贷款入口硬拦截（防电诈）：通话中禁止发起申贷！', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  S.loan.sicChecked = false;
+  go('loan_sic');
+}
+function openLoanOtpLimitModal() {
+  addLog('⛔ 贷款 L3：已演练触发「短信验证单日超次锁定」', 'block');
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;color:#B91C1C;">${biInline('已达今日验证次数上限','Alcanzaste el límite diario de intentos')}</h3>
+    <p class="p-sub">出于安全保护，今日已暂停验证码核验，请明日再试或联系 hola@uala.mx。</p>
+    <button class="u-btn primary" onclick="closeModal();go('home',false)">返回首页</button>
+  `, true);
+}
+function enterLoanSimulator() {
+  go('loan_simulator');
+  if (S.cfg.loanEligibility === 'FIXED' && !S.loan.fixedDialogSeen) {
+    S.loan.fixedDialogSeen = true;
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">🔒 可申请固定金额 $6,000 MXN</h3>
+      <p class="p-sub">基于你当前的信用画像，本次仅可申请这一精确金额（不可自行增减）。</p>
+      <button class="u-btn emerald" onclick="closeModal()">知道了</button>
+    `, true);
+  } else if (S.cfg.hasExistingLoan && !S.loan.alignDialogSeen) {
+    S.loan.alignDialogSeen = true;
+    openModal(`
+      <h3 class="p-title" style="font-size:17px;">🔗 还款日已自动对齐</h3>
+      <p class="p-sub">系统检测到你名下有在途贷款，本笔新贷款已自动对齐至<strong>每月 15 日</strong>统一扣款，防止多日期漏还。</p>
+      <button class="u-btn emerald" onclick="closeModal()">知道了</button>
+    `, true);
+  }
+}
+function onLoanAmtChange(v) {
+  S.loan.amount = Number(v);
+  render();
+}
+function submitLoanContract() {
+  if (!S.loan.incomeSource) {
+    showToast('请先选择「收入来源」');
+    addLog('⛔ 贷款 L9：未申报收入来源，阻断签约', 'block');
+    return;
+  }
+  if (!S.loan.contractChecked) {
+    showToast('请先勾选同意《个人贷款合同》');
+    return;
+  }
+  if (S.cfg.inCall) {
+    addLog('🚨 签约二次防电诈硬拦截：点击放款瞬间检测到正在通话中，已紧急阻断签约！', 'block');
+    go('loan_in_call_block');
+    return;
+  }
+  const c = calcLoan(S.loan.amount, S.loan.term);
+  const record = {
+    id: 'LN-2026-' + String(100 + S.loan.activeLoans.length),
+    amount: S.loan.amount,
+    term: S.loan.term,
+    payDay: S.loan.payDay,
+    monthly: c.pmt,
+    status: S.cfg.disburseChannel === 'UALA' ? '还款中（已到账）' : '24h 打款中'
+  };
+  S.loan.activeLoans.unshift(record);
+  S.loan.lastDisbursed = record;
+  if (S.cfg.disburseChannel === 'UALA') {
+    S.balance += S.loan.amount;
+    addLog(`🎉 贷款放款成功！已秒速入账 ${fmtMoney(S.loan.amount)} 至本人 Ualá 账户`, 'ok');
+  } else {
+    addLog(`✅ 贷款签约成功！将在 24 工作小时内打入外部本人银行账户（${fmtMoney(S.loan.amount)}）`, 'ok');
+  }
+  go('loan_result', false);
+}
+
+// -------- AUXILIARY MODALS --------
+function openCashInModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">充值至 Ualá 账户</h3>
+    <div class="u-card blue-tint">
+      <div style="font-size:11.5px;color:#1E40AF;">专属 18 位 CLABE 收款账号（示例）</div>
+      <div style="font-size:16px;font-weight:900;letter-spacing:1px;margin:4px 0;">6461 8014 2900 3847 12</div>
+    </div>
+    <button class="u-btn primary" onclick="S.balance+=5000;closeModal();addLog('模拟 CLABE 充值到账 +$5,000.00 MXN','ok');showToast('充值到账 +$5,000');render()">模拟银行转账到账 +$5,000 MXN</button>
+  `);
+}
+function openPagareModal() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">活期收益（Tasa Plus）与定期存单（Pagaré）</h3>
+    <div class="u-card green-tint" style="font-size:12.5px;color:#065F46;line-height:1.6;">
+      • <strong>账户活期收益</strong>：达标消费解锁高息（例：12% 年化，示例占位）<br/>
+      • <strong>定期存单 Pagaré</strong>：受 IPAB 存款保险保障（最高 400,000 UDIS），灵活锁期生息
+    </div>
+    <button class="u-btn primary" onclick="closeModal()">返回</button>
+  `);
+}
+function openMoreMenu() {
+  openModal(`
+    <h3 class="p-title" style="font-size:17px;">更多功能</h3>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="u-btn secondary" onclick="closeModal();go('tax_rfc')">完善 / 查看税务资料（RFC）</button>
+      <button class="u-btn secondary" onclick="closeModal();S.n4.step=0;go('n4_upgrade')">N2 → N4 完整账户升级</button>
+      <button class="u-btn ghost" style="color:#CA2B2B;" onclick="closeModal();go('welcome',false)">退出登录</button>
+    </div>
+  `);
+}
+
+// Init
+syncRightPanelControls();
+addLog('交互原型已就绪：可点击左侧手机操作，或使用右侧 8 个快捷场景与风控开关。', 'info');
+render();
+</script>
+</body>
+</html>
